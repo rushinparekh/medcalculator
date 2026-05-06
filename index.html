@@ -1,0 +1,3357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedCalc — Clinical Score Calculators</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f0f2f5;
+    --surface: #ffffff;
+    --surface2: #f5f6f7;
+    --ink: #1c1e21;
+    --ink2: #4b4f56;
+    --ink3: #8a8d91;
+    --accent: #1877f2;
+    --accent-dark: #166fe5;
+    --accent2: #205493;
+    --green: #42b72a;
+    --red: #e41e3f;
+    --orange: #f7b928;
+    --border: #dadde1;
+    --border2: #e4e6eb;
+    --shadow: 0 1px 2px rgba(0,0,0,0.06);
+    --shadow-lg: 0 2px 12px rgba(0,0,0,0.10);
+    --radius: 8px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--accent);
+    color: #ffffff;
+    padding: 0 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    box-shadow: 0 1px 4px rgba(24,119,242,0.3);
+    border-bottom: none;
+  }
+  .logo {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo-dot { color: rgba(255,255,255,0.6); }
+  .header-sub {
+    font-size: 11px;
+    color: rgba(255,255,255,0.7);
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .calc-count {
+    font-family: inherit;
+    font-size: 12px;
+    color: rgba(255,255,255,0.85);
+    background: rgba(255,255,255,0.15);
+    padding: 4px 10px;
+    border-radius: 4px;
+    font-weight: 500;
+  }
+
+  /* LAYOUT */
+  .shell {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: calc(100vh - 56px);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    height: calc(100vh - 56px);
+    position: sticky;
+    top: 56px;
+  }
+  .sidebar-search {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: var(--surface);
+    z-index: 10;
+  }
+  .search-input {
+    width: 100%;
+    padding: 8px 12px 8px 32px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface2);
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--ink);
+    outline: none;
+    transition: all 0.15s;
+  }
+  .search-input:focus { border-color: var(--accent); background: #fff; box-shadow: 0 0 0 2px rgba(24,119,242,0.1); }
+  .search-wrap { position: relative; }
+  .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink3);
+    font-size: 14px;
+    pointer-events: none;
+  }
+
+  .category-group { border-bottom: 1px solid var(--border2); padding-bottom: 6px; }
+  .category-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--ink3);
+    padding: 14px 16px 6px;
+  }
+  .calc-item {
+    padding: 8px 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.12s;
+    border-left: 3px solid transparent;
+  }
+  .calc-item:hover { background: var(--surface2); }
+  .calc-item.active {
+    background: #e7f0fe;
+    border-left-color: var(--accent);
+  }
+  .calc-item-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .calc-item-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+  .calc-item.active .calc-item-name { color: var(--accent); font-weight: 600; }
+  .calc-item-short {
+    margin-left: auto;
+    font-family: inherit;
+    font-size: 10px;
+    color: var(--ink3);
+    background: var(--surface2);
+    padding: 2px 6px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    font-weight: 500;
+  }
+
+  /* MAIN */
+  main {
+    padding: 28px 32px;
+    overflow-y: auto;
+  }
+
+  /* HOME PANEL */
+  .home-panel { max-width: 780px; }
+  .home-hero {
+    margin-bottom: 28px;
+  }
+  .home-hero h1 {
+    font-family: inherit;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 10px;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+  }
+  .home-hero h1 em {
+    font-style: normal;
+    color: var(--accent);
+  }
+  .home-hero p {
+    font-size: 15px;
+    color: var(--ink2);
+    max-width: 600px;
+    font-weight: 400;
+    line-height: 1.55;
+  }
+  .stats-row {
+    display: flex;
+    gap: 12px;
+    margin: 24px 0;
+    flex-wrap: wrap;
+  }
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 18px;
+    flex: 1;
+    min-width: 130px;
+  }
+  .stat-num {
+    font-family: inherit;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-num span { color: var(--accent); }
+  .stat-label { font-size: 12px; color: var(--ink3); font-weight: 500; }
+
+  .categories-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .cat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .cat-card:hover {
+    background: var(--surface2);
+    border-color: var(--accent);
+  }
+  .cat-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .cat-info h3 { font-size: 14px; font-weight: 600; color: var(--ink); }
+  .cat-info p { font-size: 12px; color: var(--ink3); margin-top: 2px; }
+  .section-title {
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 12px;
+    margin-top: 28px;
+    color: var(--ink);
+  }
+
+  /* CALCULATOR PANEL */
+  .calc-panel { max-width: 720px; }
+  .calc-header {
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .calc-breadcrumb {
+    font-size: 11px;
+    color: var(--ink3);
+    letter-spacing: 0.3px;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .calc-title {
+    font-family: inherit;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin-bottom: 6px;
+    letter-spacing: -0.3px;
+    color: var(--ink);
+  }
+  .calc-desc {
+    font-size: 13px;
+    color: var(--ink2);
+    line-height: 1.5;
+    font-weight: 400;
+    max-width: 560px;
+  }
+  .calc-tags {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .calc-tag {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: #e7f0fe;
+    color: var(--accent);
+  }
+
+  .calc-form { display: flex; flex-direction: column; gap: 12px; }
+
+  .form-field {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    transition: border-color 0.15s;
+  }
+  .form-field:focus-within { border-color: var(--accent); }
+  .field-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .field-points {
+    float: right;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 500;
+  }
+
+  /* Radio / Checkbox */
+  .radio-group, .check-group { display: flex; flex-direction: column; gap: 4px; }
+  .radio-option, .check-option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.12s;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .radio-option:hover, .check-option:hover { background: var(--surface2); }
+  .radio-option input, .check-option input { accent-color: var(--accent); width: 15px; height: 15px; }
+  .option-pts {
+    margin-left: auto;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--ink2);
+    background: var(--surface2);
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-weight: 600;
+  }
+
+  /* Number input */
+  .num-input-wrap { display: flex; align-items: center; gap: 10px; }
+  .num-input {
+    width: 110px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--ink);
+    background: #fff;
+    outline: none;
+    transition: all 0.15s;
+  }
+  .num-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(24,119,242,0.1); }
+  .num-unit { font-size: 12px; color: var(--ink3); font-weight: 500; }
+
+  /* Result */
+  .result-card {
+    margin-top: 18px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow);
+    display: none;
+  }
+  .result-card.show { display: block; }
+  .result-top {
+    padding: 18px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .result-score-label { font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.85; margin-bottom: 4px; }
+  .result-score {
+    font-family: inherit;
+    font-size: 40px;
+    line-height: 1;
+    font-weight: 700;
+  }
+  .result-risk-badge {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 16px;
+    background: rgba(255,255,255,0.22);
+  }
+  .result-bottom {
+    padding: 14px 22px 18px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+  .result-interp { font-size: 14px; color: var(--ink2); line-height: 1.55; }
+  .result-action {
+    margin-top: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .result-action::before { content: '→'; color: var(--accent); flex-shrink: 0; }
+
+  /* Risk colors — softer, professional */
+  .risk-low { background: linear-gradient(135deg, #42b72a, #36a420); color: #fff; }
+  .risk-moderate { background: linear-gradient(135deg, #f7b928, #e6a712); color: #fff; }
+  .risk-high { background: linear-gradient(135deg, #e41e3f, #c91633); color: #fff; }
+  .risk-very-high { background: linear-gradient(135deg, #8b1124, #6b0c1c); color: #fff; }
+
+  /* Calc button */
+  .calc-btn {
+    margin-top: 6px;
+    padding: 10px 24px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+    letter-spacing: 0.1px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .calc-btn:hover { background: var(--accent-dark); }
+  .reset-btn {
+    margin-top: 6px;
+    padding: 10px 18px;
+    background: #fff;
+    color: var(--ink2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .reset-btn:hover { background: var(--surface2); border-color: var(--ink3); }
+  .btn-row { display: flex; gap: 8px; align-items: center; }
+
+  /* Reference strip */
+  .ref-strip {
+    margin-top: 20px;
+    padding: 11px 14px;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--ink2);
+    line-height: 1.5;
+  }
+  .ref-strip strong { color: var(--ink); font-weight: 600; }
+
+  /* Scrollbar */
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    .shell { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    main { padding: 20px 16px; }
+  }
+
+  .hidden { display: none !important; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Category list */
+  .cat-list-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .cat-list-item:hover {
+    background: var(--surface2);
+    border-color: var(--accent);
+  }
+  .cat-list-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .cat-list-content { flex: 1; }
+  .cat-list-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 2px;
+  }
+  .cat-list-desc {
+    font-size: 12px;
+    color: var(--ink2);
+    line-height: 1.4;
+  }
+  .cat-list-arrow {
+    color: var(--ink3);
+    font-size: 16px;
+    transition: all 0.15s;
+  }
+  .cat-list-item:hover .cat-list-arrow { color: var(--accent); transform: translateX(3px); }
+
+  /* Disclaimer */
+  .disclaimer {
+    margin-top: 28px;
+    padding: 12px 16px;
+    background: #fff8e1;
+    border: 1px solid #ffd966;
+    border-radius: 6px;
+    font-size: 12px;
+    color: #6b5300;
+    line-height: 1.5;
+  }
+  .go-home-btn {
+    margin-top: 6px;
+    padding: 10px 18px;
+    background: #fff;
+    color: var(--accent);
+    border: 1.5px solid var(--accent);
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .go-home-btn:hover { background: var(--accent); color: #fff; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo" onclick="showHome()" style="cursor:pointer;">
+    MedCalc<span class="logo-dot">.</span>
+    <div class="header-sub">Clinical Scores</div>
+  </div>
+  <div class="header-right">
+    <span class="calc-count">27 calculators</span>
+  </div>
+</header>
+
+<div class="shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-search">
+      <div class="search-wrap">
+        <span class="search-icon">⌕</span>
+        <input class="search-input" type="text" placeholder="Search calculators..." id="searchInput" oninput="filterCalcs(this.value)">
+      </div>
+    </div>
+
+    <div id="sidebarList">
+      <!-- Cardiology -->
+      <div class="category-group" data-category="cardiology">
+        <div class="category-label">Cardiology</div>
+        <div class="calc-item" onclick="showCalc('chads2')" data-calc="chads2">
+          <div class="calc-item-dot" style="background:#e41e3f"></div>
+          <span class="calc-item-name">CHA₂DS₂-VASc</span>
+          <span class="calc-item-short">AF</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('heart')" data-calc="heart">
+          <div class="calc-item-dot" style="background:#e41e3f"></div>
+          <span class="calc-item-name">HEART Score</span>
+          <span class="calc-item-short">ACS</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('grace')" data-calc="grace">
+          <div class="calc-item-dot" style="background:#e41e3f"></div>
+          <span class="calc-item-name">GRACE Score</span>
+          <span class="calc-item-short">ACS</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('map')" data-calc="map">
+          <div class="calc-item-dot" style="background:#e41e3f"></div>
+          <span class="calc-item-name">Mean Arterial Pressure</span>
+          <span class="calc-item-short">MAP</span>
+        </div>
+      </div>
+
+      <!-- Pulmonology -->
+      <div class="category-group" data-category="pulmonary">
+        <div class="category-label">Pulmonology</div>
+        <div class="calc-item" onclick="showCalc('wells_dvt')" data-calc="wells_dvt">
+          <div class="calc-item-dot" style="background:#1877f2"></div>
+          <span class="calc-item-name">Wells DVT</span>
+          <span class="calc-item-short">DVT</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('wells_pe')" data-calc="wells_pe">
+          <div class="calc-item-dot" style="background:#1877f2"></div>
+          <span class="calc-item-name">Wells PE</span>
+          <span class="calc-item-short">PE</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('pesi')" data-calc="pesi">
+          <div class="calc-item-dot" style="background:#1877f2"></div>
+          <span class="calc-item-name">PESI Score</span>
+          <span class="calc-item-short">PE</span>
+        </div>
+      </div>
+
+      <!-- Nephrology -->
+      <div class="category-group" data-category="nephrology">
+        <div class="category-label">Nephrology</div>
+        <div class="calc-item" onclick="showCalc('ckd_epi')" data-calc="ckd_epi">
+          <div class="calc-item-dot" style="background:#36a420"></div>
+          <span class="calc-item-name">CKD-EPI eGFR</span>
+          <span class="calc-item-short">GFR</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('cg')" data-calc="cg">
+          <div class="calc-item-dot" style="background:#36a420"></div>
+          <span class="calc-item-name">Cockcroft-Gault CrCl</span>
+          <span class="calc-item-short">Dosing</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('fena')" data-calc="fena">
+          <div class="calc-item-dot" style="background:#36a420"></div>
+          <span class="calc-item-name">FENa</span>
+          <span class="calc-item-short">AKI</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('calcium')" data-calc="calcium">
+          <div class="calc-item-dot" style="background:#36a420"></div>
+          <span class="calc-item-name">Corrected Calcium</span>
+          <span class="calc-item-short">Labs</span>
+        </div>
+      </div>
+
+      <!-- Gastroenterology / Hepatology -->
+      <div class="category-group" data-category="gi">
+        <div class="category-label">Gastroenterology / Hepatology</div>
+        <div class="calc-item" onclick="showCalc('meld')" data-calc="meld">
+          <div class="calc-item-dot" style="background:#f7b928"></div>
+          <span class="calc-item-name">MELD Score</span>
+          <span class="calc-item-short">Liver</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('childpugh')" data-calc="childpugh">
+          <div class="calc-item-dot" style="background:#f7b928"></div>
+          <span class="calc-item-name">Child-Pugh Score</span>
+          <span class="calc-item-short">Cirrhosis</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('blatchford')" data-calc="blatchford">
+          <div class="calc-item-dot" style="background:#f7b928"></div>
+          <span class="calc-item-name">Glasgow-Blatchford</span>
+          <span class="calc-item-short">GIB</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('ransons')" data-calc="ransons">
+          <div class="calc-item-dot" style="background:#f7b928"></div>
+          <span class="calc-item-name">Ranson's Criteria</span>
+          <span class="calc-item-short">Pancreatitis</span>
+        </div>
+      </div>
+
+      <!-- Endocrinology -->
+      <div class="category-group" data-category="endocrine">
+        <div class="category-label">Metabolic</div>
+        <div class="calc-item" onclick="showCalc('aniongap')" data-calc="aniongap">
+          <div class="calc-item-dot" style="background:#9b59b6"></div>
+          <span class="calc-item-name">Anion Gap + Delta-Delta</span>
+          <span class="calc-item-short">DKA</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('winters')" data-calc="winters">
+          <div class="calc-item-dot" style="background:#9b59b6"></div>
+          <span class="calc-item-name">Winter's Formula</span>
+          <span class="calc-item-short">Acid-Base</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('nacorrection')" data-calc="nacorrection">
+          <div class="calc-item-dot" style="background:#9b59b6"></div>
+          <span class="calc-item-name">Na Correction (Hyperglycemia)</span>
+          <span class="calc-item-short">DKA/HHS</span>
+        </div>
+      </div>
+
+      <!-- Critical Care & Neurology -->
+      <div class="category-group" data-category="critical">
+        <div class="category-label">Critical Care &amp; Neurology</div>
+        <div class="calc-item" onclick="showCalc('sofa')" data-calc="sofa">
+          <div class="calc-item-dot" style="background:#8b1124"></div>
+          <span class="calc-item-name">SOFA Score</span>
+          <span class="calc-item-short">ICU</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('news2')" data-calc="news2">
+          <div class="calc-item-dot" style="background:#8b1124"></div>
+          <span class="calc-item-name">NEWS2 Score</span>
+          <span class="calc-item-short">Deterioration</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('gcs')" data-calc="gcs">
+          <div class="calc-item-dot" style="background:#8b1124"></div>
+          <span class="calc-item-name">Glasgow Coma Scale</span>
+          <span class="calc-item-short">Neuro</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('nihss')" data-calc="nihss">
+          <div class="calc-item-dot" style="background:#8b1124"></div>
+          <span class="calc-item-name">NIH Stroke Scale</span>
+          <span class="calc-item-short">Stroke</span>
+        </div>
+      </div>
+
+      <!-- Infectious Disease -->
+      <div class="category-group" data-category="infectious">
+        <div class="category-label">Infectious Disease</div>
+        <div class="calc-item" onclick="showCalc('curb65')" data-calc="curb65">
+          <div class="calc-item-dot" style="background:#5a4fcf"></div>
+          <span class="calc-item-name">CURB-65</span>
+          <span class="calc-item-short">CAP</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('centor')" data-calc="centor">
+          <div class="calc-item-dot" style="background:#5a4fcf"></div>
+          <span class="calc-item-name">Centor Score</span>
+          <span class="calc-item-short">Pharyngitis</span>
+        </div>
+      </div>
+
+      <!-- Psychiatry -->
+      <div class="category-group" data-category="psychiatry">
+        <div class="category-label">Psychiatry</div>
+        <div class="calc-item" onclick="showCalc('phq9')" data-calc="phq9">
+          <div class="calc-item-dot" style="background:#16a085"></div>
+          <span class="calc-item-name">PHQ-9 Depression</span>
+          <span class="calc-item-short">Screening</span>
+        </div>
+      </div>
+
+      <!-- Pre-op / Prophylaxis -->
+      <div class="category-group" data-category="preop">
+        <div class="category-label">Pre-op / Prophylaxis</div>
+        <div class="calc-item" onclick="showCalc('rcri')" data-calc="rcri">
+          <div class="calc-item-dot" style="background:#e67e22"></div>
+          <span class="calc-item-name">RCRI (Cardiac Risk)</span>
+          <span class="calc-item-short">Pre-op</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('hasbled')" data-calc="hasbled">
+          <div class="calc-item-dot" style="background:#e67e22"></div>
+          <span class="calc-item-name">HAS-BLED Score</span>
+          <span class="calc-item-short">Bleeding</span>
+        </div>
+      </div>
+
+      <!-- General -->
+      <div class="category-group" data-category="general">
+        <div class="category-label">General</div>
+        <div class="calc-item" onclick="showCalc('bmi')" data-calc="bmi">
+          <div class="calc-item-dot" style="background:#7f8c8d"></div>
+          <span class="calc-item-name">Body Mass Index</span>
+          <span class="calc-item-short">BMI</span>
+        </div>
+        <div class="calc-item" onclick="showCalc('ibw')" data-calc="ibw">
+          <div class="calc-item-dot" style="background:#7f8c8d"></div>
+          <span class="calc-item-name">Ideal Body Weight</span>
+          <span class="calc-item-short">IBW</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- HOME -->
+    <div id="panel-home" class="panel active">
+      <div class="home-panel">
+        <div class="home-hero">
+          <h1><em>Clinical scores,</em><br><em>at the bedside.</em></h1>
+          <p>Built for residents and attendings who need fast, reliable answers during rounds, in the ED, or on call.</p>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-num">0</div>
+            <div class="stat-label">Login required</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">∞</div>
+            <div class="stat-label">Free, forever</div>
+          </div>
+        </div>
+
+        <div class="section-title">Browse by specialty</div>
+        <div class="categories-grid">
+          <div class="cat-card" onclick="showCategory('cardiology')">
+            <div class="cat-icon" style="background:#fde8eb">❤️</div>
+            <div class="cat-info"><h3>Cardiology</h3><p>4 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('pulmonary')">
+            <div class="cat-icon" style="background:#e7f0fe">🫁</div>
+            <div class="cat-info"><h3>Pulmonology</h3><p>3 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('nephrology')">
+            <div class="cat-icon" style="background:#e6f4ed">🫘</div>
+            <div class="cat-info"><h3>Nephrology</h3><p>4 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('gi')">
+            <div class="cat-icon" style="background:#fef6e6">🫃</div>
+            <div class="cat-info"><h3>Gastroenterology / Hepatology</h3><p>4 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('endocrine')">
+            <div class="cat-icon" style="background:#f4eaf9">⚗️</div>
+            <div class="cat-info"><h3>Metabolic</h3><p>3 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('critical')">
+            <div class="cat-icon" style="background:#fae6ea">🏥</div>
+            <div class="cat-info"><h3>Critical Care &amp; Neurology</h3><p>4 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('infectious')">
+            <div class="cat-icon" style="background:#ebe8fa">🦠</div>
+            <div class="cat-info"><h3>Infectious Disease</h3><p>2 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('psychiatry')">
+            <div class="cat-icon" style="background:#e0f5ee">🧠</div>
+            <div class="cat-info"><h3>Psychiatry</h3><p>1 calculator</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('preop')">
+            <div class="cat-icon" style="background:#fdf0e3">📋</div>
+            <div class="cat-info"><h3>Pre-op / Prophylaxis</h3><p>2 calculators</p></div>
+          </div>
+          <div class="cat-card" onclick="showCategory('general')">
+            <div class="cat-icon" style="background:#eceeef">📊</div>
+            <div class="cat-info"><h3>General</h3><p>2 calculators</p></div>
+          </div>
+        </div>
+
+        <div class="disclaimer">
+          ⚠️ <strong>Clinical Disclaimer:</strong> These calculators are for educational and reference use only. They do not replace clinical judgment. Always confirm results and apply findings in the context of the full clinical picture.
+        </div>
+      </div>
+    </div>
+
+    <!-- CATEGORY VIEW -->
+    <div id="panel-category" class="panel">
+      <div class="home-panel">
+        <div style="margin-bottom:24px;">
+          <button onclick="showHome()" style="background:none;border:none;color:var(--accent);font-size:13px;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:6px;padding:0;margin-bottom:14px;font-weight:500;">
+            ← Back to all specialties
+          </button>
+          <h1 style="font-family:inherit;font-size:26px;font-weight:700;line-height:1.15;letter-spacing:-0.5px;" id="cat-title">Category</h1>
+          <p style="font-size:14px;color:var(--ink2);margin-top:6px;" id="cat-desc"></p>
+        </div>
+        <div id="cat-list" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </div>
+
+    <!-- CHA2DS2-VASc -->
+    <div id="panel-chads2" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Cardiology · Atrial Fibrillation</div>
+          <div class="calc-title">CHA₂DS₂-VASc Score</div>
+          <div class="calc-desc">Estimates annual stroke risk in non-valvular atrial fibrillation. Guides anticoagulation decisions.</div>
+          <div class="calc-tags"><span class="calc-tag">AF</span><span class="calc-tag">Stroke Risk</span><span class="calc-tag">Anticoagulation</span></div>
+        </div>
+        <div class="calc-form" id="form-chads2">
+          <div class="form-field">
+            <div class="field-label">Congestive Heart Failure <span class="field-points">+1</span></div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="chf" value="0" checked> No <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="chf" value="1"> Yes <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Hypertension <span class="field-points">+1</span></div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="htn" value="0" checked> No <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="htn" value="1"> Yes <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Age <span class="field-points">+1 or +2</span></div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="age_c" value="0" checked> &lt; 65 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="age_c" value="1"> 65–74 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="age_c" value="2"> ≥ 75 <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Diabetes Mellitus <span class="field-points">+1</span></div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="dm" value="0" checked> No <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="dm" value="1"> Yes <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Prior Stroke / TIA / Thromboembolism <span class="field-points">+2</span></div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="stroke" value="0" checked> No <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="stroke" value="2"> Yes <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Vascular Disease (prior MI, peripheral artery disease, aortic plaque) <span class="field-points">+1</span></div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="vasc" value="0" checked> No <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="vasc" value="1"> Yes <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Sex Category <span class="field-points">+1</span></div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="sex_c" value="0" checked> Male <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="sex_c" value="1"> Female <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcChads2()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('chads2')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-chads2">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">CHA₂DS₂-VASc Score</div>
+              <div class="result-score" id="score-chads2">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-chads2">Low Risk</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-chads2"></div>
+            <div class="result-action" id="action-chads2"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Lip GY et al. Chest. 2010;137(2):263–272. | ESC Guidelines 2020.</div>
+      </div>
+    </div>
+
+    <!-- HEART Score -->
+    <div id="panel-heart" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Cardiology · Chest Pain</div>
+          <div class="calc-title">HEART Score</div>
+          <div class="calc-desc">Stratifies chest pain patients in the ED for risk of MACE (major adverse cardiac event) at 6 weeks.</div>
+          <div class="calc-tags"><span class="calc-tag">ACS</span><span class="calc-tag">Chest Pain</span><span class="calc-tag">ED</span></div>
+        </div>
+        <div class="calc-form" id="form-heart">
+          <div class="form-field">
+            <div class="field-label">History</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="h_hist" value="0" checked> Slightly suspicious <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="h_hist" value="1"> Moderately suspicious <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="h_hist" value="2"> Highly suspicious <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">ECG</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="h_ecg" value="0" checked> Normal <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="h_ecg" value="1"> Non-specific repolarization disturbance <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="h_ecg" value="2"> Significant ST depression <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Age</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="h_age" value="0" checked> &lt; 45 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="h_age" value="1"> 45–64 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="h_age" value="2"> ≥ 65 <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Risk Factors (HTN, hypercholesterolemia, DM, obesity, smoking, family history, atherosclerosis)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="h_rf" value="0" checked> No known risk factors <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="h_rf" value="1"> 1–2 risk factors <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="h_rf" value="2"> ≥3 risk factors or known atherosclerotic disease <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Troponin</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="h_trop" value="0" checked> ≤ normal limit <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="h_trop" value="1"> 1–3× normal limit <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="h_trop" value="2"> &gt; 3× normal limit <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcHeart()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('heart')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-heart">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">HEART Score</div>
+              <div class="result-score" id="score-heart">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-heart">Low Risk</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-heart"></div>
+            <div class="result-action" id="action-heart"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Backus BE et al. Eur Heart J Acute Cardiovasc Care. 2010.</div>
+      </div>
+    </div>
+
+    <!-- GRACE Score -->
+    <div id="panel-grace" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Cardiology · ACS</div>
+          <div class="calc-title">GRACE Score</div>
+          <div class="calc-desc">Predicts in-hospital and 6-month mortality in acute coronary syndrome. Guides triage and early intervention decisions.</div>
+          <div class="calc-tags"><span class="calc-tag">ACS</span><span class="calc-tag">NSTEMI</span><span class="calc-tag">Mortality</span></div>
+        </div>
+        <div class="calc-form" id="form-grace">
+          <div class="form-field">
+            <div class="field-label">Age (years)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="g_age" value="0" checked> &lt; 30 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="g_age" value="8"> 30–39 <span class="option-pts">+8</span></label>
+              <label class="radio-option"><input type="radio" name="g_age" value="25"> 40–49 <span class="option-pts">+25</span></label>
+              <label class="radio-option"><input type="radio" name="g_age" value="41"> 50–59 <span class="option-pts">+41</span></label>
+              <label class="radio-option"><input type="radio" name="g_age" value="58"> 60–69 <span class="option-pts">+58</span></label>
+              <label class="radio-option"><input type="radio" name="g_age" value="75"> 70–79 <span class="option-pts">+75</span></label>
+              <label class="radio-option"><input type="radio" name="g_age" value="91"> ≥ 80 <span class="option-pts">+91</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Heart Rate (bpm)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="g_hr" value="0" checked> &lt; 70 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="g_hr" value="3"> 70–89 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="g_hr" value="9"> 90–109 <span class="option-pts">+9</span></label>
+              <label class="radio-option"><input type="radio" name="g_hr" value="15"> 110–149 <span class="option-pts">+15</span></label>
+              <label class="radio-option"><input type="radio" name="g_hr" value="24"> 150–199 <span class="option-pts">+24</span></label>
+              <label class="radio-option"><input type="radio" name="g_hr" value="38"> ≥ 200 <span class="option-pts">+38</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Systolic BP (mmHg)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="g_sbp" value="58" checked> &lt; 80 <span class="option-pts">+58</span></label>
+              <label class="radio-option"><input type="radio" name="g_sbp" value="53"> 80–99 <span class="option-pts">+53</span></label>
+              <label class="radio-option"><input type="radio" name="g_sbp" value="43"> 100–119 <span class="option-pts">+43</span></label>
+              <label class="radio-option"><input type="radio" name="g_sbp" value="34"> 120–139 <span class="option-pts">+34</span></label>
+              <label class="radio-option"><input type="radio" name="g_sbp" value="24"> 140–159 <span class="option-pts">+24</span></label>
+              <label class="radio-option"><input type="radio" name="g_sbp" value="10"> 160–199 <span class="option-pts">+10</span></label>
+              <label class="radio-option"><input type="radio" name="g_sbp" value="0"> ≥ 200 <span class="option-pts">0</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Additional Factors</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="g_creat" value="1"> Creatinine 1.0–1.39 mg/dL <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="g_creat2" value="4"> Creatinine 1.4–1.79 mg/dL <span class="option-pts">+4</span></label>
+              <label class="check-option"><input type="checkbox" name="g_cardiacarrest" value="39"> Cardiac arrest at admission <span class="option-pts">+39</span></label>
+              <label class="check-option"><input type="checkbox" name="g_ste" value="28"> ST-segment deviation on ECG <span class="option-pts">+28</span></label>
+              <label class="check-option"><input type="checkbox" name="g_enzymes" value="14"> Positive cardiac enzymes <span class="option-pts">+14</span></label>
+              <label class="check-option"><input type="checkbox" name="g_killip" value="20"> Killip Class II–IV <span class="option-pts">+20</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcGrace()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('grace')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-grace">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">GRACE Score</div>
+              <div class="result-score" id="score-grace">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-grace">Low Risk</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-grace"></div>
+            <div class="result-action" id="action-grace"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Eagle KA et al. Eur Heart J. 2004;25(10):835–841.</div>
+      </div>
+    </div>
+
+    <!-- MAP -->
+    <div id="panel-map" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Cardiology · Hemodynamics</div>
+          <div class="calc-title">Mean Arterial Pressure (MAP)</div>
+          <div class="calc-desc">Calculates MAP from systolic and diastolic blood pressure. Used to assess perfusion pressure in critically ill patients.</div>
+          <div class="calc-tags"><span class="calc-tag">Hemodynamics</span><span class="calc-tag">Shock</span></div>
+        </div>
+        <div class="calc-form" id="form-map">
+          <div class="form-field">
+            <div class="field-label">Systolic Blood Pressure (mmHg)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="map_sbp" placeholder="120" min="0" max="300">
+              <span class="num-unit">mmHg</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Diastolic Blood Pressure (mmHg)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="map_dbp" placeholder="80" min="0" max="200">
+              <span class="num-unit">mmHg</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcMAP()">Calculate →</button>
+            <button class="reset-btn" onclick="resetCalc('map')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-map">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">MAP</div>
+              <div class="result-score" id="score-map">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-map">mmHg</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-map"></div>
+            <div class="result-action" id="action-map"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> MAP = DBP + ⅓ × (SBP − DBP) | Normal range: 70–100 mmHg.</div>
+      </div>
+    </div>
+
+    <!-- Wells DVT -->
+    <div id="panel-wells_dvt" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Pulmonology · DVT</div>
+          <div class="calc-title">Wells Criteria for DVT</div>
+          <div class="calc-desc">Estimates the pre-test probability of deep vein thrombosis. Guides imaging decisions.</div>
+          <div class="calc-tags"><span class="calc-tag">DVT</span><span class="calc-tag">VTE</span><span class="calc-tag">Ultrasound</span></div>
+        </div>
+        <div class="calc-form" id="form-wells_dvt">
+          <div class="form-field">
+            <div class="field-label">Clinical Features — Check all that apply</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="wd_cancer" value="1"> Active cancer <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_paralysis" value="1"> Paralysis, paresis, or recent plaster immobilization of leg <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_bedridden" value="1"> Bedridden &gt;3 days or major surgery &lt;12 weeks <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_tenderness" value="1"> Localised tenderness along deep venous system <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_swelling" value="1"> Entire leg swollen <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_calf" value="1"> Calf swelling &gt;3 cm vs. asymptomatic side <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_pitting" value="1"> Pitting edema (symptomatic leg only) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_collat" value="1"> Collateral superficial veins (non-varicose) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wd_alt" value="-2"> Alternative diagnosis as likely or more likely than DVT <span class="option-pts">−2</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcWellsDVT()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('wells_dvt')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-wells_dvt">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Wells DVT Score</div>
+              <div class="result-score" id="score-wells_dvt">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-wells_dvt">Low</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-wells_dvt"></div>
+            <div class="result-action" id="action-wells_dvt"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Wells PS et al. Lancet. 1997;350(9094):1795–1798.</div>
+      </div>
+    </div>
+
+    <!-- Wells PE -->
+    <div id="panel-wells_pe" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Pulmonology · PE</div>
+          <div class="calc-title">Wells Criteria for PE</div>
+          <div class="calc-desc">Estimates pre-test probability of pulmonary embolism. Used alongside D-dimer to guide CT-PA decisions.</div>
+          <div class="calc-tags"><span class="calc-tag">PE</span><span class="calc-tag">VTE</span><span class="calc-tag">D-dimer</span></div>
+        </div>
+        <div class="calc-form" id="form-wells_pe">
+          <div class="form-field">
+            <div class="field-label">Clinical Criteria — Check all that apply</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="wp_dvt_signs" value="3"> Clinical signs/symptoms of DVT <span class="option-pts">+3</span></label>
+              <label class="check-option"><input type="checkbox" name="wp_alt" value="3"> PE is #1 diagnosis or equally likely <span class="option-pts">+3</span></label>
+              <label class="check-option"><input type="checkbox" name="wp_hr" value="1.5"> Heart rate &gt; 100 bpm <span class="option-pts">+1.5</span></label>
+              <label class="check-option"><input type="checkbox" name="wp_immobile" value="1.5"> Immobilization ≥3 days or surgery in prior 4 weeks <span class="option-pts">+1.5</span></label>
+              <label class="check-option"><input type="checkbox" name="wp_prior" value="1.5"> Prior DVT / PE <span class="option-pts">+1.5</span></label>
+              <label class="check-option"><input type="checkbox" name="wp_hemoptysis" value="1"> Hemoptysis <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="wp_malignancy" value="1"> Malignancy (active treatment in last 6 months or palliative) <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcWellsPE()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('wells_pe')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-wells_pe">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Wells PE Score</div>
+              <div class="result-score" id="score-wells_pe">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-wells_pe">Low</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-wells_pe"></div>
+            <div class="result-action" id="action-wells_pe"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Wells PS et al. Thromb Haemost. 2000;83(3):416–420.</div>
+      </div>
+    </div>
+
+    <!-- PESI -->
+    <div id="panel-pesi" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Pulmonology · PE Severity</div>
+          <div class="calc-title">PESI Score (Pulmonary Embolism Severity Index)</div>
+          <div class="calc-desc">Predicts 30-day mortality in confirmed PE. Identifies low-risk patients who may be candidates for outpatient treatment.</div>
+          <div class="calc-tags"><span class="calc-tag">PE</span><span class="calc-tag">Severity</span><span class="calc-tag">Outpatient</span></div>
+        </div>
+        <div class="calc-form" id="form-pesi">
+          <div class="form-field">
+            <div class="field-label">Patient Age (years) — score equals age in years</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="pesi_age" placeholder="65" min="0" max="120">
+              <span class="num-unit">years</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Additional Factors</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="pesi_male" value="10"> Male sex <span class="option-pts">+10</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_cancer" value="30"> Active cancer <span class="option-pts">+30</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_chf" value="10"> Chronic cardiopulmonary disease (CHF or chronic lung disease) <span class="option-pts">+10</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_hr" value="20"> Heart rate ≥ 110 bpm <span class="option-pts">+20</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_sbp" value="30"> SBP &lt; 100 mmHg <span class="option-pts">+30</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_spo2" value="20"> O₂ sat &lt; 90% <span class="option-pts">+20</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_rr" value="20"> RR ≥ 30/min <span class="option-pts">+20</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_temp" value="20"> Temp &lt; 36°C <span class="option-pts">+20</span></label>
+              <label class="check-option"><input type="checkbox" name="pesi_ms" value="60"> Altered mental status <span class="option-pts">+60</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcPESI()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('pesi')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-pesi">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">PESI Score</div>
+              <div class="result-score" id="score-pesi">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-pesi">Class I</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-pesi"></div>
+            <div class="result-action" id="action-pesi"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Aujesky D et al. Am J Respir Crit Care Med. 2005;172(8):1041–1046.</div>
+      </div>
+    </div>
+
+    <!-- CKD-EPI -->
+    <div id="panel-ckd_epi" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Nephrology · eGFR</div>
+          <div class="calc-title">CKD-EPI eGFR (2021)</div>
+          <div class="calc-desc">Estimates glomerular filtration rate using the 2021 race-free CKD-EPI equation. Used to stage chronic kidney disease.</div>
+          <div class="calc-tags"><span class="calc-tag">CKD</span><span class="calc-tag">eGFR</span><span class="calc-tag">Creatinine</span></div>
+        </div>
+        <div class="calc-form" id="form-ckd_epi">
+          <div class="form-field">
+            <div class="field-label">Serum Creatinine (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ckd_cr" placeholder="1.0" step="0.1" min="0">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Age (years)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ckd_age" placeholder="50" min="18" max="120">
+              <span class="num-unit">years</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Sex Assigned at Birth</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="ckd_sex" value="male" checked> Male</label>
+              <label class="radio-option"><input type="radio" name="ckd_sex" value="female"> Female</label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcCKD()">Calculate eGFR →</button>
+            <button class="reset-btn" onclick="resetCalc('ckd_epi')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-ckd_epi">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">eGFR</div>
+              <div class="result-score" id="score-ckd_epi">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-ckd_epi">mL/min/1.73m²</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-ckd_epi"></div>
+            <div class="result-action" id="action-ckd_epi"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Inker LA et al. N Engl J Med. 2021;385(19):1737–1749. Race-free 2021 equation.</div>
+      </div>
+    </div>
+
+    <!-- FENa -->
+    <div id="panel-fena" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Nephrology · AKI</div>
+          <div class="calc-title">Fractional Excretion of Sodium (FENa)</div>
+          <div class="calc-desc">Helps differentiate prerenal from intrinsic renal causes of acute kidney injury. Most useful when urine output is decreased.</div>
+          <div class="calc-tags"><span class="calc-tag">AKI</span><span class="calc-tag">Prerenal</span><span class="calc-tag">Oliguria</span></div>
+        </div>
+        <div class="calc-form" id="form-fena">
+          <div class="form-field">
+            <div class="field-label">Serum Sodium (mEq/L)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="fena_sna" placeholder="140" min="100" max="180">
+              <span class="num-unit">mEq/L</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Urine Sodium (mEq/L)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="fena_una" placeholder="20" min="0" max="300">
+              <span class="num-unit">mEq/L</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Serum Creatinine (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="fena_scr" placeholder="2.0" step="0.1" min="0">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Urine Creatinine (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="fena_ucr" placeholder="80" min="0">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcFENa()">Calculate FENa →</button>
+            <button class="reset-btn" onclick="resetCalc('fena')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-fena">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">FENa</div>
+              <div class="result-score" id="score-fena">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-fena">%</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-fena"></div>
+            <div class="result-action" id="action-fena"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> FENa (%) = (U<sub>Na</sub> × S<sub>Cr</sub>) / (S<sub>Na</sub> × U<sub>Cr</sub>) × 100</div>
+      </div>
+    </div>
+
+    <!-- MELD -->
+    <div id="panel-meld" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Gastroenterology / Hepatology · Cirrhosis</div>
+          <div class="calc-title">MELD Score</div>
+          <div class="calc-desc">Model for End-Stage Liver Disease. Predicts 3-month mortality in patients with cirrhosis. Used for liver transplant prioritization.</div>
+          <div class="calc-tags"><span class="calc-tag">Cirrhosis</span><span class="calc-tag">Transplant</span><span class="calc-tag">Mortality</span></div>
+        </div>
+        <div class="calc-form" id="form-meld">
+          <div class="form-field">
+            <div class="field-label">INR</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="meld_inr" placeholder="1.5" step="0.1" min="1">
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Bilirubin (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="meld_bili" placeholder="2.0" step="0.1" min="0">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Creatinine (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="meld_cr" placeholder="1.5" step="0.1" min="0">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Dialysis at least twice in the past week?</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="meld_dial" value="no" checked> No</label>
+              <label class="radio-option"><input type="radio" name="meld_dial" value="yes"> Yes (creatinine set to 4.0)</label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcMELD()">Calculate MELD →</button>
+            <button class="reset-btn" onclick="resetCalc('meld')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-meld">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">MELD Score</div>
+              <div class="result-score" id="score-meld">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-meld">3-month mortality</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-meld"></div>
+            <div class="result-action" id="action-meld"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> MELD = 3.78×ln(Bili) + 11.2×ln(INR) + 9.57×ln(Cr) + 6.43</div>
+      </div>
+    </div>
+
+    <!-- Glasgow-Blatchford -->
+    <div id="panel-blatchford" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Gastroenterology / Hepatology · Upper GI Bleed</div>
+          <div class="calc-title">Glasgow-Blatchford Score</div>
+          <div class="calc-desc">Predicts need for intervention (transfusion, endoscopy, surgery) in upper GI bleeding. Score of 0 may allow safe outpatient management.</div>
+          <div class="calc-tags"><span class="calc-tag">UGIB</span><span class="calc-tag">GI Bleed</span><span class="calc-tag">Endoscopy</span></div>
+        </div>
+        <div class="calc-form" id="form-blatchford">
+          <div class="form-field">
+            <div class="field-label">Blood Urea Nitrogen (BUN) (mg/dL)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="bl_bun" value="0" checked> &lt; 18.2 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="bl_bun" value="2"> 18.2–22.3 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="bl_bun" value="3"> 22.4–27.9 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="bl_bun" value="4"> 28.0–69.9 <span class="option-pts">+4</span></label>
+              <label class="radio-option"><input type="radio" name="bl_bun" value="6"> ≥ 70.0 <span class="option-pts">+6</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Hemoglobin (Male, g/dL)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="bl_hgb_m" value="0" checked> ≥ 13 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="bl_hgb_m" value="1"> 12–12.9 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="bl_hgb_m" value="3"> 10–11.9 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="bl_hgb_m" value="6"> &lt; 10 <span class="option-pts">+6</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Systolic BP (mmHg)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="bl_sbp" value="0" checked> ≥ 110 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="bl_sbp" value="1"> 100–109 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="bl_sbp" value="2"> 90–99 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="bl_sbp" value="3"> &lt; 90 <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Additional Findings</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="bl_hr" value="1"> Heart rate ≥ 100 bpm <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="bl_melena" value="1"> Melena on presentation <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="bl_syncope" value="2"> Syncope <span class="option-pts">+2</span></label>
+              <label class="check-option"><input type="checkbox" name="bl_hepatic" value="2"> Known hepatic disease <span class="option-pts">+2</span></label>
+              <label class="check-option"><input type="checkbox" name="bl_cardiac" value="2"> Known cardiac failure <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcBlatchford()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('blatchford')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-blatchford">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Blatchford Score</div>
+              <div class="result-score" id="score-blatchford">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-blatchford">Low Risk</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-blatchford"></div>
+            <div class="result-action" id="action-blatchford"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Blatchford O et al. Lancet. 2000;356(9233):1318–1321.</div>
+      </div>
+    </div>
+
+    <!-- SOFA -->
+    <div id="panel-sofa" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Critical Care &amp; Neurology · Sepsis</div>
+          <div class="calc-title">SOFA Score (Sequential Organ Failure Assessment)</div>
+          <div class="calc-desc">Quantifies organ dysfunction in ICU patients. Used in Sepsis-3 definition. Higher scores correlate with increased ICU mortality.</div>
+          <div class="calc-tags"><span class="calc-tag">Sepsis</span><span class="calc-tag">ICU</span><span class="calc-tag">Organ Failure</span></div>
+        </div>
+        <div class="calc-form" id="form-sofa">
+          <div class="form-field">
+            <div class="field-label">Respiration — PaO₂/FiO₂ (mmHg)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="sofa_resp" value="0" checked> ≥ 400 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_resp" value="1"> 300–399 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_resp" value="2"> 200–299 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_resp" value="3"> 100–199 (with ventilatory support) <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_resp" value="4"> &lt; 100 (with ventilatory support) <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Coagulation — Platelets (×10³/µL)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="sofa_plat" value="0" checked> ≥ 150 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_plat" value="1"> 100–149 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_plat" value="2"> 50–99 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_plat" value="3"> 20–49 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_plat" value="4"> &lt; 20 <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Liver — Bilirubin (mg/dL)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="sofa_bili" value="0" checked> &lt; 1.2 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_bili" value="1"> 1.2–1.9 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_bili" value="2"> 2.0–5.9 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_bili" value="3"> 6.0–11.9 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_bili" value="4"> ≥ 12.0 <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Cardiovascular — MAP / Vasopressors</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="sofa_cv" value="0" checked> MAP ≥ 70 mmHg <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_cv" value="1"> MAP &lt; 70 mmHg <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_cv" value="2"> Dopamine ≤5 or dobutamine (any dose) <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_cv" value="3"> Dopamine 5.1–15 or Epi/Norepi ≤0.1 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_cv" value="4"> Dopamine &gt;15 or Epi/Norepi &gt;0.1 <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">CNS — GCS</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="sofa_gcs" value="0" checked> 15 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_gcs" value="1"> 13–14 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_gcs" value="2"> 10–12 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_gcs" value="3"> 6–9 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_gcs" value="4"> &lt; 6 <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Renal — Creatinine (mg/dL) or Urine Output</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="sofa_renal" value="0" checked> &lt; 1.2 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_renal" value="1"> 1.2–1.9 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_renal" value="2"> 2.0–3.4 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_renal" value="3"> 3.5–4.9 or UO &lt;500 mL/d <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="sofa_renal" value="4"> &gt; 5.0 or UO &lt;200 mL/d <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcSOFA()">Calculate SOFA →</button>
+            <button class="reset-btn" onclick="resetCalc('sofa')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-sofa">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">SOFA Score</div>
+              <div class="result-score" id="score-sofa">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-sofa">Low Mortality</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-sofa"></div>
+            <div class="result-action" id="action-sofa"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Singer M et al. JAMA. 2016;315(8):801–810. (Sepsis-3)</div>
+      </div>
+    </div>
+
+    <!-- GCS -->
+    <div id="panel-gcs" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Critical Care &amp; Neurology · Consciousness</div>
+          <div class="calc-title">Glasgow Coma Scale (GCS)</div>
+          <div class="calc-desc">Assesses level of consciousness. Widely used in trauma, ICU, and neurology. Min 3, Max 15.</div>
+          <div class="calc-tags"><span class="calc-tag">Consciousness</span><span class="calc-tag">Trauma</span><span class="calc-tag">Neuro</span></div>
+        </div>
+        <div class="calc-form" id="form-gcs">
+          <div class="form-field">
+            <div class="field-label">Eye Opening (E)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="gcs_e" value="4" checked> Spontaneous <span class="option-pts">4</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_e" value="3"> To voice <span class="option-pts">3</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_e" value="2"> To pain <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_e" value="1"> None <span class="option-pts">1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Verbal Response (V)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="gcs_v" value="5" checked> Oriented <span class="option-pts">5</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_v" value="4"> Confused <span class="option-pts">4</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_v" value="3"> Inappropriate words <span class="option-pts">3</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_v" value="2"> Incomprehensible sounds <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_v" value="1"> None <span class="option-pts">1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Motor Response (M)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="gcs_m" value="6" checked> Obeys commands <span class="option-pts">6</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_m" value="5"> Localizes pain <span class="option-pts">5</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_m" value="4"> Withdrawal from pain <span class="option-pts">4</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_m" value="3"> Abnormal flexion (decorticate) <span class="option-pts">3</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_m" value="2"> Extension (decerebrate) <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="gcs_m" value="1"> None <span class="option-pts">1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcGCS()">Calculate GCS →</button>
+            <button class="reset-btn" onclick="resetCalc('gcs')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-gcs">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">GCS Total</div>
+              <div class="result-score" id="score-gcs">15</div>
+            </div>
+            <div class="result-risk-badge" id="badge-gcs">Normal</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-gcs"></div>
+            <div class="result-action" id="action-gcs"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Teasdale G, Jennett B. Lancet. 1974;2(7872):81–84.</div>
+      </div>
+    </div>
+
+    <!-- NIHSS -->
+    <div id="panel-nihss" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Critical Care &amp; Neurology · Stroke</div>
+          <div class="calc-title">NIH Stroke Scale (NIHSS)</div>
+          <div class="calc-desc">Quantifies stroke severity. Guides thrombolysis eligibility and predicts outcomes. Score 0–42.</div>
+          <div class="calc-tags"><span class="calc-tag">Stroke</span><span class="calc-tag">tPA</span><span class="calc-tag">Neurology</span></div>
+        </div>
+        <div class="calc-form" id="form-nihss">
+          <div class="form-field">
+            <div class="field-label">Level of Consciousness</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="nihss_loc" value="0" checked> Alert <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_loc" value="1"> Not alert, arousable by minor stimulation <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_loc" value="2"> Not alert, requires repeated stimulation <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_loc" value="3"> Unresponsive/reflex only <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Best Gaze</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="nihss_gaze" value="0" checked> Normal <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_gaze" value="1"> Partial gaze palsy <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_gaze" value="2"> Forced deviation <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Visual Fields</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="nihss_vis" value="0" checked> No visual loss <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_vis" value="1"> Partial hemianopia <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_vis" value="2"> Complete hemianopia <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_vis" value="3"> Bilateral hemianopia / blind <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Facial Palsy</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="nihss_face" value="0" checked> Normal <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_face" value="1"> Minor paralysis <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_face" value="2"> Partial paralysis <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_face" value="3"> Complete paralysis <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Motor Arm (best limb)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="nihss_arm" value="0" checked> No drift (holds 10 sec) <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_arm" value="1"> Drift before 10 sec <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_arm" value="2"> Falls before 10 sec <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_arm" value="3"> No effort against gravity <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_arm" value="4"> No movement <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Motor Leg (best limb)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="nihss_leg" value="0" checked> No drift <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_leg" value="1"> Drift <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_leg" value="2"> Falls before 5 sec <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_leg" value="3"> No effort against gravity <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_leg" value="4"> No movement <span class="option-pts">+4</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Language / Aphasia</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="nihss_lang" value="0" checked> No aphasia <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_lang" value="1"> Mild aphasia <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_lang" value="2"> Severe aphasia <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="nihss_lang" value="3"> Global aphasia / mute <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcNIHSS()">Calculate NIHSS →</button>
+            <button class="reset-btn" onclick="resetCalc('nihss')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-nihss">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">NIHSS Score</div>
+              <div class="result-score" id="score-nihss">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-nihss">No Stroke</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-nihss"></div>
+            <div class="result-action" id="action-nihss"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Brott T et al. Stroke. 1989;20(7):864–870.</div>
+      </div>
+    </div>
+
+    <!-- CURB-65 -->
+    <div id="panel-curb65" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Infectious Disease · Pneumonia</div>
+          <div class="calc-title">CURB-65 Score</div>
+          <div class="calc-desc">Predicts 30-day mortality from community-acquired pneumonia. Guides inpatient vs. outpatient admission decisions.</div>
+          <div class="calc-tags"><span class="calc-tag">CAP</span><span class="calc-tag">Pneumonia</span><span class="calc-tag">Admission</span></div>
+        </div>
+        <div class="calc-form" id="form-curb65">
+          <div class="form-field">
+            <div class="field-label">Criteria — 1 point each</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="c65_confusion" value="1"> Confusion (new disorientation to person, place, or time) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="c65_urea" value="1"> Urea &gt; 19 mg/dL (BUN &gt; 7 mmol/L) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="c65_rr" value="1"> Respiratory rate ≥ 30/min <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="c65_bp" value="1"> BP &lt; 90 systolic or ≤ 60 diastolic <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="c65_age" value="1"> Age ≥ 65 years <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcCURB65()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('curb65')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-curb65">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">CURB-65 Score</div>
+              <div class="result-score" id="score-curb65">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-curb65">Low Risk</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-curb65"></div>
+            <div class="result-action" id="action-curb65"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Lim WS et al. Thorax. 2003;58(5):377–382.</div>
+      </div>
+    </div>
+
+    <!-- Centor -->
+    <div id="panel-centor" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Infectious Disease · Pharyngitis</div>
+          <div class="calc-title">Centor / McIsaac Score for Strep Pharyngitis</div>
+          <div class="calc-desc">Estimates probability of Group A streptococcal pharyngitis. Guides antibiotic prescribing and rapid strep testing.</div>
+          <div class="calc-tags"><span class="calc-tag">Pharyngitis</span><span class="calc-tag">Strep</span><span class="calc-tag">Antibiotic</span></div>
+        </div>
+        <div class="calc-form" id="form-centor">
+          <div class="form-field">
+            <div class="field-label">Criteria</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="cen_tonsillar" value="1"> Tonsillar swelling or exudate <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="cen_tender" value="1"> Tender anterior cervical lymphadenopathy <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="cen_fever" value="1"> Fever &gt; 38°C (100.4°F) by history <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="cen_cough" value="1"> Absence of cough <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Age (McIsaac Modification)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cen_age" value="1" checked> 3–14 years <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="cen_age" value="0"> 15–44 years <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="cen_age" value="-1"> ≥ 45 years <span class="option-pts">−1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcCentor()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('centor')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-centor">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Centor Score</div>
+              <div class="result-score" id="score-centor">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-centor">Low</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-centor"></div>
+            <div class="result-action" id="action-centor"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> McIsaac WJ et al. CMAJ. 1998;158(1):75–83.</div>
+      </div>
+    </div>
+
+    <!-- BMI -->
+    <div id="panel-bmi" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">General · Anthropometrics</div>
+          <div class="calc-title">Body Mass Index (BMI)</div>
+          <div class="calc-desc">Classifies body weight relative to height. Used as a screening tool for obesity-related health risks.</div>
+          <div class="calc-tags"><span class="calc-tag">Obesity</span><span class="calc-tag">Screening</span></div>
+        </div>
+        <div class="calc-form" id="form-bmi">
+          <div class="form-field">
+            <div class="field-label">Weight</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="bmi_wt" placeholder="70" min="1" max="500">
+              <span class="num-unit">kg</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Height</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="bmi_ht" placeholder="170" min="50" max="250">
+              <span class="num-unit">cm</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcBMI()">Calculate BMI →</button>
+            <button class="reset-btn" onclick="resetCalc('bmi')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-bmi">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">BMI</div>
+              <div class="result-score" id="score-bmi">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-bmi">kg/m²</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-bmi"></div>
+            <div class="result-action" id="action-bmi"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> BMI = weight (kg) / height² (m²) | WHO Classification.</div>
+      </div>
+    </div>
+
+    <!-- IBW -->
+    <div id="panel-ibw" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">General · Dosing</div>
+          <div class="calc-title">Ideal Body Weight (IBW) & Adjusted Body Weight (ABW)</div>
+          <div class="calc-desc">Estimates IBW using Devine formula. Used for drug dosing, ventilator settings, and nutrition calculations.</div>
+          <div class="calc-tags"><span class="calc-tag">Dosing</span><span class="calc-tag">Vent</span><span class="calc-tag">Nutrition</span></div>
+        </div>
+        <div class="calc-form" id="form-ibw">
+          <div class="form-field">
+            <div class="field-label">Sex</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="ibw_sex" value="male" checked> Male</label>
+              <label class="radio-option"><input type="radio" name="ibw_sex" value="female"> Female</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Height</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ibw_ht" placeholder="170" min="50" max="250">
+              <span class="num-unit">cm</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Actual Body Weight (for ABW calculation)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ibw_abw" placeholder="90" min="1" max="500">
+              <span class="num-unit">kg</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcIBW()">Calculate →</button>
+            <button class="reset-btn" onclick="resetCalc('ibw')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-ibw">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Ideal Body Weight</div>
+              <div class="result-score" id="score-ibw">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-ibw">kg</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-ibw"></div>
+            <div class="result-action" id="action-ibw"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Devine formula:</strong> Male: 50 + 2.3 × (height in inches − 60) | Female: 45.5 + 2.3 × (height in inches − 60)</div>
+      </div>
+    </div>
+
+    <!-- PHQ-9 -->
+    <div id="panel-phq9" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Psychiatry · Depression</div>
+          <div class="calc-title">PHQ-9 — Patient Health Questionnaire</div>
+          <div class="calc-desc">Screens for and monitors depression severity. Each item scored 0–3 based on frequency over the past 2 weeks.</div>
+          <div class="calc-tags"><span class="calc-tag">Depression</span><span class="calc-tag">Screening</span><span class="calc-tag">Psych</span></div>
+        </div>
+        <div class="calc-form" id="form-phq9">
+          <div style="font-size:12px;color:var(--ink3);margin-bottom:8px;padding:10px 14px;background:var(--surface2);border-radius:8px;">
+            Over the <strong>past 2 weeks</strong>, how often have you been bothered by the following?<br>
+            <span style="color:var(--ink)">0 = Not at all &nbsp;|&nbsp; 1 = Several days &nbsp;|&nbsp; 2 = More than half the days &nbsp;|&nbsp; 3 = Nearly every day</span>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q1: Little interest or pleasure in doing things</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_1" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_1" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_1" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_1" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q2: Feeling down, depressed, or hopeless</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_2" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_2" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_2" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_2" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q3: Trouble falling or staying asleep, or sleeping too much</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_3" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_3" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_3" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_3" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q4: Feeling tired or having little energy</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_4" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_4" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_4" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_4" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q5: Poor appetite or overeating</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_5" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_5" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_5" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_5" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q6: Feeling bad about yourself — or that you are a failure</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_6" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_6" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_6" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_6" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q7: Trouble concentrating on things</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_7" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_7" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_7" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_7" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q8: Moving or speaking so slowly that others could have noticed — or the opposite</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_8" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_8" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_8" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_8" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Q9: Thoughts that you would be better off dead or of hurting yourself</div>
+            <div class="radio-group" style="flex-direction:row;flex-wrap:wrap;gap:8px;">
+              <label class="radio-option"><input type="radio" name="phq_9" value="0" checked> 0</label>
+              <label class="radio-option"><input type="radio" name="phq_9" value="1"> 1</label>
+              <label class="radio-option"><input type="radio" name="phq_9" value="2"> 2</label>
+              <label class="radio-option"><input type="radio" name="phq_9" value="3"> 3</label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcPHQ9()">Calculate PHQ-9 →</button>
+            <button class="reset-btn" onclick="resetCalc('phq9')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-phq9">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">PHQ-9 Score</div>
+              <div class="result-score" id="score-phq9">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-phq9">Minimal</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-phq9"></div>
+            <div class="result-action" id="action-phq9"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Kroenke K, Spitzer RL, Williams JB. J Gen Intern Med. 2001;16(9):606–613.</div>
+      </div>
+    </div>
+
+    <!-- Corrected Calcium -->
+    <div id="panel-calcium" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Nephrology · Calcium / Labs</div>
+          <div class="calc-title">Corrected Calcium for Hypoalbuminemia</div>
+          <div class="calc-desc">Adjusts total serum calcium for low albumin. Hypoalbuminemia falsely lowers measured total calcium.</div>
+          <div class="calc-tags"><span class="calc-tag">Labs</span><span class="calc-tag">Calcium</span><span class="calc-tag">Albumin</span></div>
+        </div>
+        <div class="calc-form" id="form-calcium">
+          <div class="form-field">
+            <div class="field-label">Serum Calcium (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ca_ca" placeholder="8.0" step="0.1" min="0">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Serum Albumin (g/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ca_alb" placeholder="2.5" step="0.1" min="0" max="6">
+              <span class="num-unit">g/dL</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcCalcium()">Calculate →</button>
+            <button class="reset-btn" onclick="resetCalc('calcium')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-calcium">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Corrected Calcium</div>
+              <div class="result-score" id="score-calcium">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-calcium">mg/dL</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-calcium"></div>
+            <div class="result-action" id="action-calcium"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> Corrected Ca = Measured Ca + 0.8 × (4.0 − Albumin) | Normal Ca: 8.5–10.5 mg/dL.</div>
+      </div>
+    </div>
+
+    <!-- Anion Gap -->
+    <div id="panel-aniongap" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Metabolic · Acid-Base</div>
+          <div class="calc-title">Anion Gap + Delta-Delta Ratio</div>
+          <div class="calc-desc">Calculates anion gap to identify unmeasured anions. Delta-delta ratio helps detect mixed acid-base disorders in high AG metabolic acidosis.</div>
+          <div class="calc-tags"><span class="calc-tag">Acid-Base</span><span class="calc-tag">Metabolic Acidosis</span><span class="calc-tag">DKA</span></div>
+        </div>
+        <div class="calc-form" id="form-aniongap">
+          <div class="form-field">
+            <div class="field-label">Sodium (mEq/L)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ag_na" placeholder="140" min="100" max="180">
+              <span class="num-unit">mEq/L</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Chloride (mEq/L)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ag_cl" placeholder="102" min="50" max="150">
+              <span class="num-unit">mEq/L</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Bicarbonate / HCO₃ (mEq/L)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ag_hco3" placeholder="24" min="1" max="50">
+              <span class="num-unit">mEq/L</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Albumin (g/dL) — for albumin-corrected AG</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="ag_alb" placeholder="4.0" step="0.1" min="0" max="6">
+              <span class="num-unit">g/dL</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcAnionGap()">Calculate →</button>
+            <button class="reset-btn" onclick="resetCalc('aniongap')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-aniongap">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Anion Gap</div>
+              <div class="result-score" id="score-aniongap">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-aniongap">mEq/L</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-aniongap"></div>
+            <div class="result-action" id="action-aniongap"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> AG = Na − (Cl + HCO₃) | Normal: 8–12 mEq/L | Corrected AG = AG + 2.5 × (4 − Albumin)</div>
+      </div>
+    </div>
+
+    <!-- Winter's Formula -->
+    <div id="panel-winters" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Metabolic · Acid-Base</div>
+          <div class="calc-title">Winter's Formula</div>
+          <div class="calc-desc">Calculates the expected pCO₂ compensation in metabolic acidosis. Detects a concurrent respiratory disorder if actual pCO₂ falls outside the predicted range.</div>
+          <div class="calc-tags"><span class="calc-tag">Acid-Base</span><span class="calc-tag">Metabolic Acidosis</span><span class="calc-tag">ABG</span></div>
+        </div>
+        <div class="calc-form" id="form-winters">
+          <div class="form-field">
+            <div class="field-label">Serum Bicarbonate / HCO₃ (mEq/L)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="win_hco3" placeholder="14" min="1" max="40">
+              <span class="num-unit">mEq/L</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Actual pCO₂ from ABG (mmHg)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="win_pco2" placeholder="30" min="10" max="100">
+              <span class="num-unit">mmHg</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcWinters()">Calculate →</button>
+            <button class="reset-btn" onclick="resetCalc('winters')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-winters">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Expected pCO₂</div>
+              <div class="result-score" id="score-winters">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-winters">mmHg</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-winters"></div>
+            <div class="result-action" id="action-winters"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> Expected pCO₂ = 1.5 × HCO₃ + 8 ± 2</div>
+      </div>
+    </div>
+
+    <!-- Na Correction for Hyperglycemia -->
+    <div id="panel-nacorrection" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Metabolic · DKA / HHS</div>
+          <div class="calc-title">Sodium Correction for Hyperglycemia</div>
+          <div class="calc-desc">Corrects measured sodium for the dilutional effect of hyperglycemia. Critical in DKA and HHS management to avoid underestimating true sodium.</div>
+          <div class="calc-tags"><span class="calc-tag">DKA</span><span class="calc-tag">HHS</span><span class="calc-tag">Sodium</span></div>
+        </div>
+        <div class="calc-form" id="form-nacorrection">
+          <div class="form-field">
+            <div class="field-label">Measured Sodium (mEq/L)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="nac_na" placeholder="130" min="100" max="180">
+              <span class="num-unit">mEq/L</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Serum Glucose (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="nac_gluc" placeholder="600" min="100" max="3000">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcNaCorrection()">Calculate →</button>
+            <button class="reset-btn" onclick="resetCalc('nacorrection')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-nacorrection">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Corrected Sodium</div>
+              <div class="result-score" id="score-nacorrection">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-nacorrection">mEq/L</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-nacorrection"></div>
+            <div class="result-action" id="action-nacorrection"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula (Hillier 1999):</strong> Corrected Na = Measured Na + 2.4 × [(Glucose − 100) / 100] | Katz formula uses 1.6 per 100 mg/dL.</div>
+      </div>
+    </div>
+
+    <!-- RCRI -->
+    <div id="panel-rcri" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Pre-op / Prophylaxis · Cardiac Risk</div>
+          <div class="calc-title">Revised Cardiac Risk Index (RCRI)</div>
+          <div class="calc-desc">Estimates risk of major cardiac complications after noncardiac surgery. One of the most frequently used pre-operative tools in internal medicine consults.</div>
+          <div class="calc-tags"><span class="calc-tag">Pre-op</span><span class="calc-tag">Surgery</span><span class="calc-tag">Cardiac Risk</span></div>
+        </div>
+        <div class="calc-form" id="form-rcri">
+          <div class="form-field">
+            <div class="field-label">Risk Factors — 1 point each</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="rcri_hx" value="1"> High-risk surgery (intraperitoneal, intrathoracic, or suprainguinal vascular) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="rcri_ihd" value="1"> History of ischemic heart disease (MI, positive stress test, angina, nitrate use, Q waves on ECG) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="rcri_chf" value="1"> History of congestive heart failure <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="rcri_cvd" value="1"> History of cerebrovascular disease (stroke or TIA) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="rcri_dm" value="1"> Diabetes requiring insulin <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="rcri_cr" value="1"> Preoperative creatinine &gt; 2.0 mg/dL <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcRCRI()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('rcri')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-rcri">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">RCRI Score</div>
+              <div class="result-score" id="score-rcri">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-rcri">Very Low Risk</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-rcri"></div>
+            <div class="result-action" id="action-rcri"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Lee TH et al. Circulation. 1999;100(10):1043–1049.</div>
+      </div>
+    </div>
+
+    <!-- HAS-BLED -->
+    <div id="panel-hasbled" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Pre-op / Prophylaxis · Bleeding Risk</div>
+          <div class="calc-title">HAS-BLED Score</div>
+          <div class="calc-desc">Estimates 1-year risk of major bleeding in patients with atrial fibrillation on anticoagulation. Used alongside CHA₂DS₂-VASc to guide anticoagulation decisions.</div>
+          <div class="calc-tags"><span class="calc-tag">Bleeding</span><span class="calc-tag">AF</span><span class="calc-tag">Anticoagulation</span></div>
+        </div>
+        <div class="calc-form" id="form-hasbled">
+          <div class="form-field">
+            <div class="field-label">Risk Factors — 1 point each</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="hb_htn" value="1"> Uncontrolled hypertension (SBP &gt;160 mmHg) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_renal" value="1"> Abnormal renal function (dialysis, transplant, or Cr &gt;2.26 mg/dL) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_liver" value="1"> Abnormal liver function (cirrhosis or bilirubin &gt;2× normal + AST/ALT &gt;3×) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_stroke" value="1"> Stroke history <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_bleed" value="1"> Prior major bleeding or bleeding predisposition <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_inr" value="1"> Labile INR (time in therapeutic range &lt;60%) <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_age" value="1"> Age &gt; 65 years <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_drugs" value="1"> Antiplatelet agents or NSAIDs <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="hb_alcohol" value="1"> Alcohol use (≥8 drinks/week) <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcHASBLED()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('hasbled')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-hasbled">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">HAS-BLED Score</div>
+              <div class="result-score" id="score-hasbled">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-hasbled">Low Bleeding Risk</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-hasbled"></div>
+            <div class="result-action" id="action-hasbled"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Pisters R et al. Chest. 2010;138(5):1093–1100.</div>
+      </div>
+    </div>
+
+    <!-- Ranson's Criteria -->
+    <div id="panel-ransons" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Gastroenterology / Hepatology · Pancreatitis</div>
+          <div class="calc-title">Ranson's Criteria for Pancreatitis</div>
+          <div class="calc-desc">Predicts severity and mortality of acute pancreatitis. Criteria at admission and at 48 hours are assessed separately.</div>
+          <div class="calc-tags"><span class="calc-tag">Pancreatitis</span><span class="calc-tag">Severity</span><span class="calc-tag">GI</span></div>
+        </div>
+        <div class="calc-form" id="form-ransons">
+          <div class="form-field">
+            <div class="field-label">At Admission</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="ran_age" value="1"> Age &gt; 55 years <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_wbc" value="1"> WBC &gt; 16,000 cells/mm³ <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_gluc" value="1"> Blood glucose &gt; 200 mg/dL <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_ldh" value="1"> LDH &gt; 350 IU/L <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_ast" value="1"> AST &gt; 250 IU/L <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">At 48 Hours</div>
+            <div class="check-group">
+              <label class="check-option"><input type="checkbox" name="ran_hct" value="1"> Hematocrit decrease &gt; 10% <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_bun" value="1"> BUN increase &gt; 5 mg/dL <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_ca" value="1"> Calcium &lt; 8 mg/dL <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_pao2" value="1"> PaO₂ &lt; 60 mmHg <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_be" value="1"> Base deficit &gt; 4 mEq/L <span class="option-pts">+1</span></label>
+              <label class="check-option"><input type="checkbox" name="ran_fluid" value="1"> Fluid sequestration &gt; 6L <span class="option-pts">+1</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcRansons()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('ransons')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-ransons">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Ranson's Score</div>
+              <div class="result-score" id="score-ransons">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-ransons">Mild</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-ransons"></div>
+            <div class="result-action" id="action-ransons"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Ranson JH et al. Surg Gynecol Obstet. 1974;139(1):69–81.</div>
+      </div>
+    </div>
+
+    <!-- Child-Pugh -->
+    <div id="panel-childpugh" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Gastroenterology / Hepatology · Cirrhosis</div>
+          <div class="calc-title">Child-Pugh Score</div>
+          <div class="calc-desc">Classifies severity of cirrhosis into Classes A, B, and C. Used to assess surgical risk and prognosis. Complements the MELD score.</div>
+          <div class="calc-tags"><span class="calc-tag">Cirrhosis</span><span class="calc-tag">Surgical Risk</span><span class="calc-tag">Prognosis</span></div>
+        </div>
+        <div class="calc-form" id="form-childpugh">
+          <div class="form-field">
+            <div class="field-label">Bilirubin (mg/dL)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cp_bili" value="1" checked> &lt; 2 <span class="option-pts">1</span></label>
+              <label class="radio-option"><input type="radio" name="cp_bili" value="2"> 2–3 <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="cp_bili" value="3"> &gt; 3 <span class="option-pts">3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Albumin (g/dL)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cp_alb" value="1" checked> &gt; 3.5 <span class="option-pts">1</span></label>
+              <label class="radio-option"><input type="radio" name="cp_alb" value="2"> 2.8–3.5 <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="cp_alb" value="3"> &lt; 2.8 <span class="option-pts">3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">INR / Prothrombin Time</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cp_inr" value="1" checked> &lt; 1.7 <span class="option-pts">1</span></label>
+              <label class="radio-option"><input type="radio" name="cp_inr" value="2"> 1.7–2.3 <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="cp_inr" value="3"> &gt; 2.3 <span class="option-pts">3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Ascites</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cp_ascites" value="1" checked> None <span class="option-pts">1</span></label>
+              <label class="radio-option"><input type="radio" name="cp_ascites" value="2"> Mild / controlled by diuretics <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="cp_ascites" value="3"> Moderate–Severe / refractory <span class="option-pts">3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Hepatic Encephalopathy</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cp_he" value="1" checked> None <span class="option-pts">1</span></label>
+              <label class="radio-option"><input type="radio" name="cp_he" value="2"> Grade I–II <span class="option-pts">2</span></label>
+              <label class="radio-option"><input type="radio" name="cp_he" value="3"> Grade III–IV <span class="option-pts">3</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcChildPugh()">Calculate Score →</button>
+            <button class="reset-btn" onclick="resetCalc('childpugh')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-childpugh">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">Child-Pugh Score</div>
+              <div class="result-score" id="score-childpugh">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-childpugh">Class A</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-childpugh"></div>
+            <div class="result-action" id="action-childpugh"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Child CG, Turcotte JG. Surgery and portal hypertension. 1964. | Pugh RN et al. Br J Surg. 1973.</div>
+      </div>
+    </div>
+
+    <!-- Cockcroft-Gault -->
+    <div id="panel-cg" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Nephrology · Drug Dosing</div>
+          <div class="calc-title">Cockcroft-Gault Creatinine Clearance</div>
+          <div class="calc-desc">Estimates creatinine clearance for drug dosing. Preferred over CKD-EPI for medication dose adjustments — particularly renally cleared antibiotics, anticoagulants, and chemotherapy agents.</div>
+          <div class="calc-tags"><span class="calc-tag">Drug Dosing</span><span class="calc-tag">Renal</span><span class="calc-tag">Vancomycin</span></div>
+        </div>
+        <div class="calc-form" id="form-cg">
+          <div class="form-field">
+            <div class="field-label">Age (years)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="cg_age" placeholder="60" min="18" max="120">
+              <span class="num-unit">years</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Sex</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cg_sex" value="male" checked> Male</label>
+              <label class="radio-option"><input type="radio" name="cg_sex" value="female"> Female (×0.85)</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Weight to use</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="cg_wttype" value="actual" checked> Actual body weight</label>
+              <label class="radio-option"><input type="radio" name="cg_wttype" value="ideal"> Ideal body weight (if obese)</label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Weight (kg)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="cg_wt" placeholder="70" min="1" max="500">
+              <span class="num-unit">kg</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Serum Creatinine (mg/dL)</div>
+            <div class="num-input-wrap">
+              <input class="num-input" type="number" id="cg_cr" placeholder="1.0" step="0.1" min="0.1">
+              <span class="num-unit">mg/dL</span>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcCG()">Calculate CrCl →</button>
+            <button class="reset-btn" onclick="resetCalc('cg')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-cg">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">CrCl (Cockcroft-Gault)</div>
+              <div class="result-score" id="score-cg">—</div>
+            </div>
+            <div class="result-risk-badge" id="badge-cg">mL/min</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-cg"></div>
+            <div class="result-action" id="action-cg"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Formula:</strong> CrCl = [(140 − Age) × Weight] / (72 × Cr) × 0.85 if female</div>
+      </div>
+    </div>
+
+    <!-- NEWS2 -->
+    <div id="panel-news2" class="panel">
+      <div class="calc-panel">
+        <div class="calc-header">
+          <div class="calc-breadcrumb">Critical Care &amp; Neurology · Early Warning</div>
+          <div class="calc-title">NEWS2 — National Early Warning Score 2</div>
+          <div class="calc-desc">Detects clinical deterioration in hospitalised patients using bedside observations alone. Triggers escalation thresholds for rapid response activation. Includes a separate scoring track for hypercapnic respiratory failure (COPD patients).</div>
+          <div class="calc-tags"><span class="calc-tag">Deterioration</span><span class="calc-tag">Sepsis</span><span class="calc-tag">RRT</span><span class="calc-tag">Patient Safety</span></div>
+        </div>
+        <div class="calc-form" id="form-news2">
+          <div class="form-field">
+            <div class="field-label">Respiration Rate (breaths/min)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="n2_rr" value="3" checked> ≤ 8 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="n2_rr" value="0"> 9–11 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="n2_rr" value="1"> 12–20 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="n2_rr" value="2"> 21–24 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="n2_rr" value="3x"> ≥ 25 <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Oxygen Saturation — Scale 1 (standard patients)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="n2_spo2" value="3" checked> ≤ 91% <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="n2_spo2" value="2"> 92–93% <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="n2_spo2" value="1"> 94–95% <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="n2_spo2" value="0"> ≥ 96% <span class="option-pts">0</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Supplemental Oxygen</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="n2_o2" value="0" checked> No (room air) <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="n2_o2" value="2"> Yes <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Systolic Blood Pressure (mmHg)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="n2_sbp" value="3" checked> ≤ 90 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="n2_sbp" value="2"> 91–100 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="n2_sbp" value="1"> 101–110 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="n2_sbp" value="0"> 111–219 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="n2_sbp" value="3x"> ≥ 220 <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Heart Rate (bpm)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="n2_hr" value="3" checked> ≤ 40 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="n2_hr" value="1"> 41–50 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="n2_hr" value="0"> 51–90 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="n2_hr" value="1x"> 91–110 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="n2_hr" value="2"> 111–130 <span class="option-pts">+2</span></label>
+              <label class="radio-option"><input type="radio" name="n2_hr" value="3x"> ≥ 131 <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Temperature (°C)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="n2_temp" value="3" checked> ≤ 35.0 <span class="option-pts">+3</span></label>
+              <label class="radio-option"><input type="radio" name="n2_temp" value="1"> 35.1–36.0 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="n2_temp" value="0"> 36.1–38.0 <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="n2_temp" value="1x"> 38.1–39.0 <span class="option-pts">+1</span></label>
+              <label class="radio-option"><input type="radio" name="n2_temp" value="2"> ≥ 39.1 <span class="option-pts">+2</span></label>
+            </div>
+          </div>
+          <div class="form-field">
+            <div class="field-label">Level of Consciousness (ACVPU)</div>
+            <div class="radio-group">
+              <label class="radio-option"><input type="radio" name="n2_loc" value="0" checked> Alert (A) <span class="option-pts">0</span></label>
+              <label class="radio-option"><input type="radio" name="n2_loc" value="3"> New confusion / Verbal / Pain / Unresponsive (C/V/P/U) <span class="option-pts">+3</span></label>
+            </div>
+          </div>
+          <div class="btn-row">
+            <button class="calc-btn" onclick="calcNEWS2()">Calculate NEWS2 →</button>
+            <button class="reset-btn" onclick="resetCalc('news2')">Reset</button>
+          </div>
+        </div>
+        <div class="result-card" id="result-news2">
+          <div class="result-top">
+            <div>
+              <div class="result-score-label">NEWS2 Score</div>
+              <div class="result-score" id="score-news2">0</div>
+            </div>
+            <div class="result-risk-badge" id="badge-news2">Low</div>
+          </div>
+          <div class="result-bottom">
+            <div class="result-interp" id="interp-news2"></div>
+            <div class="result-action" id="action-news2"></div>
+          </div>
+        </div>
+        <div class="ref-strip"><strong>Reference:</strong> Royal College of Physicians. NEWS2. London: RCP, 2017. | Validated for sepsis detection and ICU transfer prediction.</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// Anion Gap + Delta-Delta
+function calcAnionGap() {
+  const na = parseFloat(document.getElementById('ag_na').value);
+  const cl = parseFloat(document.getElementById('ag_cl').value);
+  const hco3 = parseFloat(document.getElementById('ag_hco3').value);
+  const alb = parseFloat(document.getElementById('ag_alb').value);
+  if ([na,cl,hco3].some(isNaN)) { alert('Please enter Na, Cl, and HCO₃.'); return; }
+  const ag = na - (cl + hco3);
+  const corrAG = isNaN(alb) ? null : ag + 2.5 * (4.0 - alb);
+  const normalAG = 12;
+  let interp, action, rc, badge;
+  let dd = '';
+  if (ag > normalAG && !isNaN(alb)) {
+    const deltaAG = ag - normalAG;
+    const deltaHCO3 = 24 - hco3;
+    const ratio = deltaHCO3 > 0 ? (deltaAG / deltaHCO3).toFixed(2) : 'N/A';
+    dd = ` | Delta-Delta ratio: ${ratio}`;
+    if (parseFloat(ratio) < 1) dd += ' → Mixed HAGMA + NAGMA';
+    else if (parseFloat(ratio) <= 2) dd += ' → Pure HAGMA';
+    else dd += ' → HAGMA + concurrent metabolic alkalosis';
+  }
+  const display = corrAG ? `${ag} (corrected: ${corrAG.toFixed(1)})` : `${ag}`;
+  if (ag <= 12) { badge='Normal AG'; interp=`AG ${ag} mEq/L: Normal. Non-anion gap metabolic acidosis if acidotic.${dd}`; action='If acidotic: evaluate for NAGMA causes (MUDPILES not applicable). Check urine anion gap.'; rc='risk-low'; }
+  else if (ag <= 20) { badge='Elevated AG'; interp=`AG ${ag} mEq/L: Elevated anion gap.${dd}`; action='Evaluate for HAGMA causes: Methanol, Uremia, DKA, Propylene glycol, Isoniazid/Iron, Lactic acidosis, Ethylene glycol, Salicylates (MUDPILES).'; rc='risk-moderate'; }
+  else { badge='High AG'; interp=`AG ${ag} mEq/L: Markedly elevated. High suspicion for significant metabolic derangement.${dd}`; action='Urgent evaluation. Check lactate, ketones, renal function, toxicology screen. ABG for full acid-base assessment.'; rc='risk-high'; }
+  showResult('aniongap', display, rc, badge, interp, action);
+}
+
+// Winter's Formula
+function calcWinters() {
+  const hco3 = parseFloat(document.getElementById('win_hco3').value);
+  const pco2 = parseFloat(document.getElementById('win_pco2').value);
+  if (isNaN(hco3)) { alert('Please enter HCO₃.'); return; }
+  const expectedLow = (1.5 * hco3 + 8 - 2).toFixed(1);
+  const expectedHigh = (1.5 * hco3 + 8 + 2).toFixed(1);
+  const display = `${expectedLow}–${expectedHigh}`;
+  let interp, action, rc, badge;
+  if (isNaN(pco2)) {
+    interp = `Expected pCO₂ range: ${expectedLow}–${expectedHigh} mmHg. Enter actual pCO₂ to interpret compensation.`;
+    action = 'Compare actual ABG pCO₂ to this range to detect concurrent respiratory disorder.';
+    rc = 'risk-low'; badge = 'mmHg range';
+  } else if (pco2 < parseFloat(expectedLow)) {
+    interp = `Actual pCO₂ ${pco2} mmHg is below expected range (${expectedLow}–${expectedHigh}). Superimposed respiratory alkalosis.`;
+    action = 'Evaluate for concurrent respiratory alkalosis (anxiety, pain, sepsis, PE, cirrhosis).';
+    rc = 'risk-moderate'; badge = 'Respiratory Alkalosis';
+  } else if (pco2 > parseFloat(expectedHigh)) {
+    interp = `Actual pCO₂ ${pco2} mmHg is above expected range (${expectedLow}–${expectedHigh}). Superimposed respiratory acidosis.`;
+    action = 'Evaluate for concurrent respiratory acidosis (hypoventilation, COPD exacerbation, opioids, NMJ disease).';
+    rc = 'risk-high'; badge = 'Respiratory Acidosis';
+  } else {
+    interp = `Actual pCO₂ ${pco2} mmHg falls within expected range (${expectedLow}–${expectedHigh}). Appropriate respiratory compensation.`;
+    action = 'Pure metabolic acidosis with appropriate compensation. Focus on identifying underlying cause.';
+    rc = 'risk-low'; badge = 'Appropriate Compensation';
+  }
+  showResult('winters', display, rc, badge, interp, action);
+}
+
+// Na Correction for Hyperglycemia
+function calcNaCorrection() {
+  const na = parseFloat(document.getElementById('nac_na').value);
+  const gluc = parseFloat(document.getElementById('nac_gluc').value);
+  if (isNaN(na) || isNaN(gluc)) { alert('Please enter sodium and glucose.'); return; }
+  const corrNa = (na + 2.4 * ((gluc - 100) / 100)).toFixed(1);
+  let interp, action, rc, badge = 'mEq/L';
+  const v = parseFloat(corrNa);
+  interp = `Corrected Na: ${corrNa} mEq/L (measured: ${na}). Glucose-driven dilution accounts for ${(corrNa - na).toFixed(1)} mEq/L difference.`;
+  if (v < 135) { action='Corrected Na still low. True hyponatremia present even after glucose correction. Evaluate further.'; rc='risk-moderate'; badge='Hyponatremia'; }
+  else if (v <= 145) { action='Corrected Na is normal. The apparent hyponatremia was driven by hyperglycemia. Treat hyperglycemia.'; rc='risk-low'; badge='Normal (corrected)'; }
+  else { action='Corrected Na is elevated — true hypernatremia. Aggressive hyperglycemia treatment will unmask this. Monitor Na closely during insulin therapy.'; rc='risk-high'; badge='Hypernatremia'; }
+  showResult('nacorrection', corrNa, rc, badge, interp, action);
+}
+
+// RCRI
+function calcRCRI() {
+  const s = getChecks('rcri_hx') + getChecks('rcri_ihd') + getChecks('rcri_chf') +
+            getChecks('rcri_cvd') + getChecks('rcri_dm') + getChecks('rcri_cr');
+  let badge, interp, action, rc;
+  if (s === 0) { badge='Very Low Risk'; interp='RCRI 0: Risk of major cardiac event <0.4%.'; action='No further cardiac testing needed before low-to-intermediate risk surgery. Proceed.'; rc='risk-low'; }
+  else if (s === 1) { badge='Low Risk'; interp='RCRI 1: Risk of major cardiac event ~1%.'; action='Proceed with surgery. Cardiac testing unlikely to change management.'; rc='risk-low'; }
+  else if (s === 2) { badge='Moderate Risk'; interp='RCRI 2: Risk of major cardiac event ~2.4–6.6%.'; action='Consider further evaluation if it will change management. Discuss with surgical team and cardiology.'; rc='risk-moderate'; }
+  else { badge='High Risk'; interp=`RCRI ${s}: Risk of major cardiac event >5–11%.`; action='Cardiology consultation recommended. Consider stress testing if patient is functional status unknown or poor. May delay elective surgery.'; rc='risk-high'; }
+  showResult('rcri', s, rc, badge, interp, action);
+}
+
+// HAS-BLED
+function calcHASBLED() {
+  const s = getChecks('hb_htn') + getChecks('hb_renal') + getChecks('hb_liver') +
+            getChecks('hb_stroke') + getChecks('hb_bleed') + getChecks('hb_inr') +
+            getChecks('hb_age') + getChecks('hb_drugs') + getChecks('hb_alcohol');
+  let badge, interp, action, rc;
+  if (s <= 1) { badge='Low Bleeding Risk'; interp=`HAS-BLED ${s}: Low risk of major bleeding (~1–2%/year).`; action='Anticoagulation benefit likely outweighs risk. Proceed if CHA₂DS₂-VASc score warrants.'; rc='risk-low'; }
+  else if (s === 2) { badge='Moderate Risk'; interp='HAS-BLED 2: Moderate bleeding risk (~2–3%/year).'; action='Anticoagulation can still be used but address modifiable risk factors (BP control, stop NSAIDs, reduce alcohol).'; rc='risk-moderate'; }
+  else { badge='High Bleeding Risk'; interp=`HAS-BLED ${s}: High risk of major bleeding (>3%/year). Score ≥3 warrants caution.`; action='Carefully weigh bleeding risk vs. stroke prevention. Address ALL modifiable risk factors before or during anticoagulation. Consider closer follow-up.'; rc='risk-high'; }
+  showResult('hasbled', s, rc, badge, interp, action);
+}
+
+// Ranson's Criteria
+function calcRansons() {
+  const s = getChecks('ran_age') + getChecks('ran_wbc') + getChecks('ran_gluc') +
+            getChecks('ran_ldh') + getChecks('ran_ast') + getChecks('ran_hct') +
+            getChecks('ran_bun') + getChecks('ran_ca') + getChecks('ran_pao2') +
+            getChecks('ran_be') + getChecks('ran_fluid');
+  let badge, interp, action, rc;
+  if (s < 3) { badge='Mild'; interp=`Ranson's ${s}: Mild pancreatitis. Mortality <1%.`; action='Conservative management. IV fluids, NPO/low-fat diet advance, analgesia. Most can be managed on general medicine floor.'; rc='risk-low'; }
+  else if (s <= 4) { badge='Moderate-Severe'; interp=`Ranson's ${s}: Moderate-severe pancreatitis. Mortality ~15%.`; action='Aggressive IV hydration. Consider step-down or ICU monitoring. CT abdomen if not improving at 48–72h to rule out necrosis.'; rc='risk-moderate'; }
+  else if (s <= 6) { badge='Severe'; interp=`Ranson's ${s}: Severe pancreatitis. Mortality ~40%.`; action='ICU admission. Aggressive resuscitation. CT for necrosis. Surgical or interventional radiology consultation.'; rc='risk-high'; }
+  else { badge='Critical'; interp=`Ranson's ${s}: Critical severity. Mortality approaches 100%.`; action='ICU care. Multidisciplinary team. Goals of care discussion. Surgical consultation for necrotizing pancreatitis.'; rc='risk-very-high'; }
+  showResult('ransons', s, rc, badge, interp, action);
+}
+
+// Child-Pugh
+function calcChildPugh() {
+  const s = getRadio('cp_bili') + getRadio('cp_alb') + getRadio('cp_inr') +
+            getRadio('cp_ascites') + getRadio('cp_he');
+  let badge, interp, action, rc;
+  if (s <= 6) { badge='Class A'; interp=`Child-Pugh ${s} — Class A (5–6): Well-compensated cirrhosis. 1-year survival ~100%, 2-year ~85%.`; action='Routine hepatology follow-up. Standard medications generally safe. Surgical risk low.'; rc='risk-low'; }
+  else if (s <= 9) { badge='Class B'; interp=`Child-Pugh ${s} — Class B (7–9): Significant functional compromise. 1-year survival ~80%, 2-year ~60%.`; action='Hepatology management. Transplant evaluation. Significant surgical risk — avoid elective procedures if possible.'; rc='risk-moderate'; }
+  else { badge='Class C'; interp=`Child-Pugh ${s} — Class C (10–15): Decompensated cirrhosis. 1-year survival ~45%, 2-year ~35%.`; action='Active transplant listing. Avoid surgery (prohibitive mortality). Palliative and supportive care planning.'; rc='risk-high'; }
+  showResult('childpugh', `${s} (${s<=6?'A':s<=9?'B':'C'})`, rc, badge, interp, action);
+}
+
+// Cockcroft-Gault
+function calcCG() {
+  const age = parseFloat(document.getElementById('cg_age').value);
+  const wt = parseFloat(document.getElementById('cg_wt').value);
+  const cr = parseFloat(document.getElementById('cg_cr').value);
+  const sex = document.querySelector('input[name="cg_sex"]:checked').value;
+  if ([age,wt,cr].some(isNaN)) { alert('Please fill in all fields.'); return; }
+  let crcl = ((140 - age) * wt) / (72 * cr);
+  if (sex === 'female') crcl *= 0.85;
+  crcl = Math.round(crcl);
+  let badge = 'mL/min', interp, action, rc;
+  if (crcl >= 60) { interp = `CrCl ${crcl} mL/min: Normal to mildly reduced. Standard dosing for most renally cleared medications.`; action = 'Standard drug dosing. Recheck if clinical status changes.'; rc = 'risk-low'; }
+  else if (crcl >= 30) { interp = `CrCl ${crcl} mL/min: Moderately reduced. Dose adjustment required for many medications.`; action = 'Adjust: aminoglycosides, vancomycin (AUC-based), DOACs, metformin, many antibiotics. Avoid nephrotoxins.'; rc = 'risk-moderate'; }
+  else if (crcl >= 15) { interp = `CrCl ${crcl} mL/min: Severely reduced. Major dose adjustments or drug avoidance needed.`; action = 'Avoid metformin, NSAIDs, most DOACs. Use renally adjusted doses. Nephrology guidance recommended.'; rc = 'risk-high'; }
+  else { interp = `CrCl ${crcl} mL/min: Near ESRD. Most renally cleared drugs require extreme caution or avoidance.`; action = 'Consult nephrology for dosing. Avoid majority of renally cleared drugs. Dialysis dosing protocols apply if on HD.'; rc = 'risk-very-high'; }
+  showResult('cg', crcl, rc, badge, interp, action);
+}
+
+function showHome() {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.calc-item').forEach(i => i.classList.remove('active'));
+  document.getElementById('panel-home').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+const CATEGORIES = {
+  cardiology: {
+    title: 'Cardiology',
+    desc: 'Risk stratification and hemodynamic tools for atrial fibrillation, ACS, and bedside cardiovascular assessment.',
+    color: '#e41e3f',
+    calcs: [
+      { id: 'chads2', name: 'CHA₂DS₂-VASc Score', desc: 'Annual stroke risk in atrial fibrillation. Guides anticoagulation.' },
+      { id: 'heart', name: 'HEART Score', desc: 'Stratifies chest pain in the ED for 6-week MACE risk.' },
+      { id: 'grace', name: 'GRACE Score', desc: 'In-hospital and 6-month mortality in ACS. Guides invasive strategy.' },
+      { id: 'map', name: 'Mean Arterial Pressure', desc: 'Calculates MAP from SBP and DBP. Perfusion threshold ≥65 mmHg.' }
+    ]
+  },
+  pulmonary: {
+    title: 'Pulmonology',
+    desc: 'Diagnostic and severity tools for venous thromboembolism — DVT, PE, and risk stratification.',
+    color: '#1877f2',
+    calcs: [
+      { id: 'wells_dvt', name: 'Wells Criteria for DVT', desc: 'Pre-test probability of deep vein thrombosis.' },
+      { id: 'wells_pe', name: 'Wells Criteria for PE', desc: 'Pre-test probability of pulmonary embolism.' },
+      { id: 'pesi', name: 'PESI Score', desc: '30-day mortality in confirmed PE. Identifies outpatient candidates.' }
+    ]
+  },
+  nephrology: {
+    title: 'Nephrology',
+    desc: 'GFR estimation, acute kidney injury workup, drug dosing, and electrolyte corrections.',
+    color: '#36a420',
+    calcs: [
+      { id: 'ckd_epi', name: 'CKD-EPI eGFR (2021)', desc: 'Race-free GFR estimation for CKD staging.' },
+      { id: 'cg', name: 'Cockcroft-Gault CrCl', desc: 'Creatinine clearance for renally adjusted drug dosing.' },
+      { id: 'fena', name: 'Fractional Excretion of Sodium', desc: 'Differentiates prerenal vs. intrinsic AKI causes.' },
+      { id: 'calcium', name: 'Corrected Calcium', desc: 'Adjusts total calcium for serum albumin.' }
+    ]
+  },
+  gi: {
+    title: 'Gastroenterology / Hepatology',
+    desc: 'Severity scoring for cirrhosis, GI bleeding, and pancreatitis.',
+    color: '#f7b928',
+    calcs: [
+      { id: 'meld', name: 'MELD Score', desc: '3-month mortality in cirrhosis. Used for transplant prioritization.' },
+      { id: 'childpugh', name: 'Child-Pugh Score', desc: 'Cirrhosis severity classification (Class A/B/C). Surgical risk.' },
+      { id: 'blatchford', name: 'Glasgow-Blatchford Score', desc: 'Need for intervention in upper GI bleeding.' },
+      { id: 'ransons', name: "Ranson's Criteria", desc: 'Severity and mortality prediction in acute pancreatitis.' }
+    ]
+  },
+  endocrine: {
+    title: 'Metabolic',
+    desc: 'Acid-base interpretation and electrolyte corrections for DKA, HHS, and metabolic acidosis workup.',
+    color: '#9b59b6',
+    calcs: [
+      { id: 'aniongap', name: 'Anion Gap + Delta-Delta', desc: 'Identifies unmeasured anions and mixed acid-base disorders.' },
+      { id: 'winters', name: "Winter's Formula", desc: 'Expected pCO₂ compensation in metabolic acidosis.' },
+      { id: 'nacorrection', name: 'Sodium Correction (Hyperglycemia)', desc: 'True sodium adjustment in DKA / HHS.' }
+    ]
+  },
+  critical: {
+    title: 'Critical Care & Neurology',
+    desc: 'ICU and ward-based scoring for organ failure, deterioration detection, consciousness assessment, and stroke severity.',
+    color: '#8b1124',
+    calcs: [
+      { id: 'sofa', name: 'SOFA Score', desc: 'Organ dysfunction in ICU. Used in Sepsis-3 definition.' },
+      { id: 'news2', name: 'NEWS2 Score', desc: 'Early warning of clinical deterioration. Triggers RRT.' },
+      { id: 'gcs', name: 'Glasgow Coma Scale', desc: 'Level of consciousness assessment (3–15).' },
+      { id: 'nihss', name: 'NIH Stroke Scale', desc: 'Stroke severity. Guides thrombolysis eligibility.' }
+    ]
+  },
+  infectious: {
+    title: 'Infectious Disease',
+    desc: 'Pneumonia severity scoring and pharyngitis probability assessment.',
+    color: '#5a4fcf',
+    calcs: [
+      { id: 'curb65', name: 'CURB-65', desc: '30-day mortality from CAP. Inpatient vs. outpatient decisions.' },
+      { id: 'centor', name: 'Centor / McIsaac Score', desc: 'Probability of Group A streptococcal pharyngitis.' }
+    ]
+  },
+  psychiatry: {
+    title: 'Psychiatry',
+    desc: 'Depression severity screening for primary care and inpatient settings.',
+    color: '#16a085',
+    calcs: [
+      { id: 'phq9', name: 'PHQ-9 Depression Screen', desc: 'Depression severity over the past 2 weeks. Includes safety question.' }
+    ]
+  },
+  preop: {
+    title: 'Pre-op / Prophylaxis',
+    desc: 'Risk stratification tools for surgical candidates and bleeding risk on anticoagulation.',
+    color: '#e67e22',
+    calcs: [
+      { id: 'rcri', name: 'Revised Cardiac Risk Index', desc: 'Major cardiac event risk after noncardiac surgery.' },
+      { id: 'hasbled', name: 'HAS-BLED Score', desc: '1-year major bleeding risk on anticoagulation.' }
+    ]
+  },
+  general: {
+    title: 'General',
+    desc: 'Anthropometric calculations for BMI classification and ideal body weight.',
+    color: '#7f8c8d',
+    calcs: [
+      { id: 'bmi', name: 'Body Mass Index', desc: 'Weight classification and obesity screening.' },
+      { id: 'ibw', name: 'Ideal Body Weight (+ ABW)', desc: 'For ventilator settings and drug dosing.' }
+    ]
+  }
+};
+
+function showCategory(catId) {
+  const cat = CATEGORIES[catId];
+  if (!cat) return;
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.calc-item').forEach(i => i.classList.remove('active'));
+  document.getElementById('panel-category').classList.add('active');
+  document.getElementById('cat-title').textContent = cat.title;
+  document.getElementById('cat-desc').textContent = cat.desc;
+  const list = document.getElementById('cat-list');
+  list.innerHTML = '';
+  cat.calcs.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'cat-list-item';
+    item.onclick = () => showCalc(c.id);
+    item.innerHTML = `
+      <div class="cat-list-dot" style="background:${cat.color}"></div>
+      <div class="cat-list-content">
+        <div class="cat-list-name">${c.name}</div>
+        <div class="cat-list-desc">${c.desc}</div>
+      </div>
+      <div class="cat-list-arrow">→</div>
+    `;
+    list.appendChild(item);
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function showCalc(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.calc-item').forEach(i => i.classList.remove('active'));
+  const panel = document.getElementById('panel-' + id);
+  if (panel) panel.classList.add('active');
+  const item = document.querySelector(`[data-calc="${id}"]`);
+  if (item) item.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function filterCalcs(q) {
+  q = q.toLowerCase();
+  document.querySelectorAll('.calc-item').forEach(item => {
+    const name = item.querySelector('.calc-item-name').textContent.toLowerCase();
+    const short = item.querySelector('.calc-item-short').textContent.toLowerCase();
+    item.style.display = (name.includes(q) || short.includes(q)) ? '' : 'none';
+  });
+  document.querySelectorAll('.category-group').forEach(group => {
+    const visible = [...group.querySelectorAll('.calc-item')].some(i => i.style.display !== 'none');
+    group.style.display = visible ? '' : 'none';
+  });
+}
+
+// ── HELPERS ──────────────────────────────────────────────────
+function getRadio(name) {
+  const el = document.querySelector(`input[name="${name}"]:checked`);
+  return el ? parseFloat(el.value) : 0;
+}
+function getChecks(name) {
+  let total = 0;
+  document.querySelectorAll(`input[name="${name}"]:checked`).forEach(el => {
+    total += parseFloat(el.value);
+  });
+  return total;
+}
+function showResult(id, score, riskClass, badge, interp, action) {
+  const card = document.getElementById('result-' + id);
+  card.className = 'result-card show';
+  const top = card.querySelector('.result-top');
+  top.className = 'result-top ' + riskClass;
+  document.getElementById('score-' + id).textContent = score;
+  document.getElementById('badge-' + id).textContent = badge;
+  document.getElementById('interp-' + id).textContent = interp;
+  document.getElementById('action-' + id).textContent = action;
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function resetCalc(id) {
+  const form = document.getElementById('form-' + id);
+  if (form) form.querySelectorAll('input').forEach(i => {
+    if (i.type === 'radio') {
+      const group = form.querySelectorAll(`input[name="${i.name}"]`);
+      if (group[0]) group[0].checked = true;
+    } else if (i.type === 'checkbox') {
+      i.checked = false;
+    } else {
+      i.value = '';
+    }
+  });
+  const res = document.getElementById('result-' + id);
+  if (res) res.classList.remove('show');
+}
+
+// ── CALCULATORS ──────────────────────────────────────────────
+
+// CHA2DS2-VASc
+function calcChads2() {
+  const s = getRadio('chf') + getRadio('htn') + getRadio('age_c') + getRadio('dm') + getRadio('stroke') + getRadio('vasc') + getRadio('sex_c');
+  let risk, badge, interp, action, rc;
+  if (s === 0) { risk='0%'; badge='Low Risk'; interp='Annual stroke risk: ~0%. Anticoagulation generally not recommended.'; action='No anticoagulation needed for male patients. Re-evaluate periodically.'; rc='risk-low'; }
+  else if (s === 1) { risk='~1.3%'; badge='Low-Moderate'; interp='Annual stroke risk: ~1.3%. Anticoagulation decision should be individualized — particularly if the single point is female sex alone.'; action='Consider anticoagulation. Weigh bleeding risk (HAS-BLED score).'; rc='risk-moderate'; }
+  else if (s <= 3) { risk='~2–3.2%'; badge='Moderate Risk'; interp=`Score ${s}: Annual stroke risk estimated at 2–3.2%.`; action='Oral anticoagulation recommended unless contraindicated. Prefer DOAC over warfarin.'; rc='risk-moderate'; }
+  else { risk='≥4%'; badge='High Risk'; interp=`Score ${s}: Annual stroke risk is significant. Oral anticoagulation strongly indicated.`; action='Start anticoagulation (DOAC preferred). Document contraindications if not starting.'; rc='risk-high'; }
+  showResult('chads2', s, rc, badge, interp, action);
+}
+
+// HEART
+function calcHeart() {
+  const s = getRadio('h_hist') + getRadio('h_ecg') + getRadio('h_age') + getRadio('h_rf') + getRadio('h_trop');
+  let badge, interp, action, rc;
+  if (s <= 3) { badge='Low Risk'; interp=`Score ${s}/10: Low risk of MACE. 30-day MACE rate <2%.`; action='Consider early discharge or observation. Serial troponins at 3h recommended.'; rc='risk-low'; }
+  else if (s <= 6) { badge='Moderate Risk'; interp=`Score ${s}/10: Moderate risk. 30-day MACE rate ~12–16.6%.`; action='Admit for observation and further workup. Stress testing or coronary imaging.'; rc='risk-moderate'; }
+  else { badge='High Risk'; interp=`Score ${s}/10: High risk. 30-day MACE rate may exceed 50%.`; action='Early invasive strategy (catheterization). Cardiology consult promptly.'; rc='risk-high'; }
+  showResult('heart', s, rc, badge, interp, action);
+}
+
+// GRACE
+function calcGrace() {
+  const s = getRadio('g_age') + getRadio('g_hr') + getRadio('g_sbp')
+    + getChecks('g_creat') + getChecks('g_creat2')
+    + getChecks('g_cardiacarrest') + getChecks('g_ste') + getChecks('g_enzymes') + getChecks('g_killip');
+  let badge, interp, action, rc;
+  if (s < 109) { badge='Low Risk'; interp=`GRACE score ${s}: In-hospital mortality <1%. Low-risk ACS.`; action='Conservative management appropriate. Expedite outpatient stress testing.'; rc='risk-low'; }
+  else if (s <= 140) { badge='Intermediate Risk'; interp=`GRACE score ${s}: In-hospital mortality 1–3%. Intermediate-risk ACS.`; action='Coronary angiography within 72 hours. Standard ACS medical therapy.'; rc='risk-moderate'; }
+  else { badge='High Risk'; interp=`GRACE score ${s}: In-hospital mortality >3%. High-risk ACS.`; action='Early invasive strategy within 24 hours. Cardiology consultation urgently.'; rc='risk-high'; }
+  showResult('grace', s, rc, badge, interp, action);
+}
+
+// MAP
+function calcMAP() {
+  const sbp = parseFloat(document.getElementById('map_sbp').value);
+  const dbp = parseFloat(document.getElementById('map_dbp').value);
+  if (isNaN(sbp) || isNaN(dbp)) { alert('Please enter both SBP and DBP.'); return; }
+  const map = Math.round(dbp + (sbp - dbp) / 3);
+  let badge, interp, action, rc;
+  if (map < 65) { badge='Critically Low'; interp=`MAP ${map} mmHg — inadequate organ perfusion. Shock threshold is <65 mmHg.`; action='Urgent resuscitation. Identify cause of hypotension. Consider vasopressors.'; rc='risk-very-high'; }
+  else if (map < 70) { badge='Low-Normal'; interp=`MAP ${map} mmHg — borderline perfusion. Monitor closely.`; action='Close hemodynamic monitoring. Evaluate volume status.'; rc='risk-moderate'; }
+  else if (map <= 100) { badge='Normal'; interp=`MAP ${map} mmHg — within normal range (70–100 mmHg).`; action='No immediate action needed. Continue routine monitoring.'; rc='risk-low'; }
+  else { badge='Elevated'; interp=`MAP ${map} mmHg — elevated. Evaluate for hypertensive urgency or emergency.`; action='Assess for end-organ damage. Antihypertensive therapy if indicated.'; rc='risk-moderate'; }
+  showResult('map', map, rc, badge, interp, action);
+}
+
+// Wells DVT
+function calcWellsDVT() {
+  let s = 0;
+  ['wd_cancer','wd_paralysis','wd_bedridden','wd_tenderness','wd_swelling','wd_calf','wd_pitting','wd_collat'].forEach(n => {
+    if (document.querySelector(`input[name="${n}"]:checked`)) s += 1;
+  });
+  if (document.querySelector('input[name="wd_alt"]:checked')) s -= 2;
+  let badge, interp, action, rc;
+  if (s <= 0) { badge='Low Probability'; interp=`Score ${s}: Low pre-test probability for DVT (~5%).`; action='D-dimer test to rule out. Ultrasound if D-dimer positive.'; rc='risk-low'; }
+  else if (s <= 2) { badge='Moderate Probability'; interp=`Score ${s}: Moderate pre-test probability (~17%).`; action='Duplex ultrasound of the lower extremity. If negative, repeat in 1 week if clinical suspicion persists.'; rc='risk-moderate'; }
+  else { badge='High Probability'; interp=`Score ${s}: High pre-test probability (~53%).`; action='Proceed directly to duplex ultrasound. If negative, consider venography.'; rc='risk-high'; }
+  showResult('wells_dvt', s, rc, badge, interp, action);
+}
+
+// Wells PE
+function calcWellsPE() {
+  let s = 0;
+  ['wp_dvt_signs','wp_alt','wp_hr','wp_immobile','wp_prior','wp_hemoptysis','wp_malignancy'].forEach(n => {
+    const el = document.querySelector(`input[name="${n}"]:checked`);
+    if (el) s += parseFloat(el.value);
+  });
+  let badge, interp, action, rc;
+  if (s < 2) { badge='Low'; interp=`Score ${s}: Low pre-test probability PE (~1.3%).`; action='D-dimer test. If negative: PE effectively excluded. If positive: CT-PA.'; rc='risk-low'; }
+  else if (s <= 6) { badge='Moderate'; interp=`Score ${s}: Moderate pre-test probability (~16%).`; action='D-dimer if "PE unlikely" (<5). CT pulmonary angiography if "PE likely" (≥5).'; rc='risk-moderate'; }
+  else { badge='High'; interp=`Score ${s}: High pre-test probability (~41%).`; action='CT-PA without waiting for D-dimer. Consider empirical anticoagulation if delay expected.'; rc='risk-high'; }
+  showResult('wells_pe', s.toFixed(1), rc, badge, interp, action);
+}
+
+// PESI
+function calcPESI() {
+  const age = parseFloat(document.getElementById('pesi_age').value) || 0;
+  let s = age;
+  ['pesi_male','pesi_cancer','pesi_chf','pesi_hr','pesi_sbp','pesi_spo2','pesi_rr','pesi_temp','pesi_ms'].forEach(n => {
+    const el = document.querySelector(`input[name="${n}"]:checked`);
+    if (el) s += parseFloat(el.value);
+  });
+  let badge, interp, action, rc;
+  if (s <= 65) { badge='Class I — Very Low'; interp=`PESI ${s}: Class I. 30-day mortality ~1%. Very low risk.`; action='Candidate for outpatient treatment if stable and no contraindications.'; rc='risk-low'; }
+  else if (s <= 85) { badge='Class II — Low'; interp=`PESI ${s}: Class II. 30-day mortality ~1–2%.`; action='Consider short inpatient stay or observation unit.'; rc='risk-low'; }
+  else if (s <= 105) { badge='Class III — Moderate'; interp=`PESI ${s}: Class III. 30-day mortality ~3–7%.`; action='Inpatient admission required. Standard anticoagulation therapy.'; rc='risk-moderate'; }
+  else if (s <= 125) { badge='Class IV — High'; interp=`PESI ${s}: Class IV. 30-day mortality ~7–12%.`; action='Inpatient admission. Monitor closely for deterioration.'; rc='risk-high'; }
+  else { badge='Class V — Very High'; interp=`PESI ${s}: Class V. 30-day mortality >11%.`; action='ICU-level care. Consider systemic thrombolysis if hemodynamic instability.'; rc='risk-very-high'; }
+  showResult('pesi', s, rc, badge, interp, action);
+}
+
+// CKD-EPI 2021
+function calcCKD() {
+  const cr = parseFloat(document.getElementById('ckd_cr').value);
+  const age = parseFloat(document.getElementById('ckd_age').value);
+  const sex = document.querySelector('input[name="ckd_sex"]:checked').value;
+  if (isNaN(cr) || isNaN(age)) { alert('Please enter creatinine and age.'); return; }
+  const kappa = sex === 'female' ? 0.7 : 0.9;
+  const alpha = sex === 'female' ? -0.241 : -0.302;
+  const ratio = cr / kappa;
+  const part = ratio < 1 ? Math.pow(ratio, alpha) : Math.pow(ratio, -1.200);
+  const egfr = Math.round(142 * part * Math.pow(0.9938, age) * (sex === 'female' ? 1.012 : 1));
+  let badge = 'mL/min/1.73m²', interp, action, rc;
+  if (egfr >= 90) { interp = `eGFR ${egfr}: G1 — Normal or high. If markers of kidney damage present, stage as CKD G1.`; action = 'Screen for CKD risk factors. Annual monitoring if proteinuria or structural abnormalities.'; rc = 'risk-low'; }
+  else if (egfr >= 60) { interp = `eGFR ${egfr}: G2 — Mildly decreased (60–89).`; action = 'Monitor eGFR annually. Control BP and diabetes. Evaluate for albuminuria.'; rc = 'risk-low'; }
+  else if (egfr >= 45) { interp = `eGFR ${egfr}: G3a — Mildly to moderately decreased.`; action = 'Nephrology referral. Avoid nephrotoxins. Bone disease and anemia workup.'; rc = 'risk-moderate'; }
+  else if (egfr >= 30) { interp = `eGFR ${egfr}: G3b — Moderately to severely decreased.`; action = 'Nephrology co-management. Adjust drug dosing. Evaluate for ESRD planning.'; rc = 'risk-moderate'; }
+  else if (egfr >= 15) { interp = `eGFR ${egfr}: G4 — Severely decreased.`; action = 'Nephrology active management. Begin ESRD preparation (dialysis/transplant education).'; rc = 'risk-high'; }
+  else { interp = `eGFR ${egfr}: G5 — Kidney failure.`; action = 'Renal replacement therapy indicated or imminent. Transplant evaluation if appropriate.'; rc = 'risk-very-high'; }
+  showResult('ckd_epi', egfr, rc, badge, interp, action);
+}
+
+// FENa
+function calcFENa() {
+  const sna = parseFloat(document.getElementById('fena_sna').value);
+  const una = parseFloat(document.getElementById('fena_una').value);
+  const scr = parseFloat(document.getElementById('fena_scr').value);
+  const ucr = parseFloat(document.getElementById('fena_ucr').value);
+  if ([sna,una,scr,ucr].some(isNaN)) { alert('Please fill in all four values.'); return; }
+  const fena = ((una * scr) / (sna * ucr) * 100).toFixed(2);
+  let badge = '%', interp, action, rc;
+  if (parseFloat(fena) < 1) { interp = `FENa ${fena}%: Prerenal — sodium avid. Kidneys are retaining sodium appropriately.`; action = 'Likely prerenal AKI. IV fluids challenge. Identify and treat underlying cause (dehydration, heart failure, cirrhosis).'; rc = 'risk-low'; }
+  else if (parseFloat(fena) <= 2) { interp = `FENa ${fena}%: Indeterminate — may be early intrinsic or prerenal.`; action = 'Clinical context required. Consider trial of fluids. Exclude diuretic use (use FEUrea instead).'; rc = 'risk-moderate'; }
+  else { interp = `FENa ${fena}%: Intrinsic renal disease — ATN most likely.`; action = 'Likely acute tubular necrosis. Avoid nephrotoxins. Supportive care. Nephrology consult if no improvement.'; rc = 'risk-high'; }
+  showResult('fena', fena, rc, badge, interp, action);
+}
+
+// MELD
+function calcMELD() {
+  let cr = parseFloat(document.getElementById('meld_cr').value);
+  const inr = parseFloat(document.getElementById('meld_inr').value);
+  const bili = parseFloat(document.getElementById('meld_bili').value);
+  const dial = document.querySelector('input[name="meld_dial"]:checked').value;
+  if ([cr,inr,bili].some(isNaN)) { alert('Please fill in all values.'); return; }
+  if (dial === 'yes') cr = 4.0;
+  cr = Math.max(cr, 1.0); const b = Math.max(bili, 1.0); const n = Math.max(inr, 1.0);
+  const meld = Math.round(3.78 * Math.log(b) + 11.2 * Math.log(n) + 9.57 * Math.log(cr) + 6.43);
+  let badge, interp, action, rc;
+  if (meld < 10) { badge = '<4% 3-mo mortality'; interp = `MELD ${meld}: Low severity. 3-month mortality <4%.`; action = 'Routine hepatology follow-up. Monitor for disease progression.'; rc = 'risk-low'; }
+  else if (meld < 20) { badge = '6–20% 3-mo mortality'; interp = `MELD ${meld}: Moderate severity. 3-month mortality ~6–20%.`; action = 'Hepatology management. Transplant evaluation should be initiated.'; rc = 'risk-moderate'; }
+  else if (meld < 30) { badge = '~20–52% 3-mo mortality'; interp = `MELD ${meld}: High severity. 3-month mortality ~20–52%.`; action = 'Active transplant listing indicated in most cases. Inpatient management.'; rc = 'risk-high'; }
+  else { badge = '>71% 3-mo mortality'; interp = `MELD ${meld}: Very high severity. 3-month mortality >71%.`; action = 'Urgent transplant evaluation. ICU-level care may be required.'; rc = 'risk-very-high'; }
+  showResult('meld', meld, rc, badge, interp, action);
+}
+
+// Blatchford
+function calcBlatchford() {
+  const s = getRadio('bl_bun') + getRadio('bl_hgb_m') + getRadio('bl_sbp')
+    + getChecks('bl_hr') + getChecks('bl_melena') + getChecks('bl_syncope')
+    + getChecks('bl_hepatic') + getChecks('bl_cardiac');
+  let badge, interp, action, rc;
+  if (s === 0) { badge = 'Very Low Risk'; interp = `Score ${s}: Very low risk. Unlikely to require intervention.`; action = 'Score 0 may allow safe outpatient management with early GI follow-up.'; rc = 'risk-low'; }
+  else if (s <= 3) { badge = 'Low Risk'; interp = `Score ${s}: Low-moderate risk for needing transfusion or endoscopy.`; action = 'Inpatient observation. Serial labs. Endoscopy within 24 hours.'; rc = 'risk-low'; }
+  else if (s <= 8) { badge = 'Moderate Risk'; interp = `Score ${s}: Significant risk of needing intervention (~40–70%).`; action = 'Urgent upper endoscopy. IV PPI therapy. Resuscitate as needed.'; rc = 'risk-moderate'; }
+  else { badge = 'High Risk'; interp = `Score ${s}: High probability of requiring endoscopic intervention or transfusion.`; action = 'ICU-level monitoring. Urgent endoscopy. Blood products on standby. Surgical backup.'; rc = 'risk-high'; }
+  showResult('blatchford', s, rc, badge, interp, action);
+}
+
+// SOFA
+function calcSOFA() {
+  const s = getRadio('sofa_resp') + getRadio('sofa_plat') + getRadio('sofa_bili') +
+            getRadio('sofa_cv') + getRadio('sofa_gcs') + getRadio('sofa_renal');
+  let badge, interp, action, rc;
+  if (s < 6) { badge = 'Low Mortality'; interp = `SOFA ${s}: ICU mortality <10%.`; action = 'Standard ICU care. Reassess SOFA daily to track trajectory.'; rc = 'risk-low'; }
+  else if (s < 9) { badge = 'Moderate Risk'; interp = `SOFA ${s}: ICU mortality ~20%.`; action = 'Aggressive organ support. Sepsis bundle if applicable. Consider goals of care discussion.'; rc = 'risk-moderate'; }
+  else if (s < 12) { badge = 'High Mortality'; interp = `SOFA ${s}: ICU mortality ~40%.`; action = 'Multi-organ support. Goals of care discussion with family.'; rc = 'risk-high'; }
+  else { badge = 'Very High Mortality'; interp = `SOFA ${s}: ICU mortality may exceed 80%.`; action = 'Palliative care involvement. Urgent family meeting. Reassess appropriateness of full resuscitation.'; rc = 'risk-very-high'; }
+  showResult('sofa', s, rc, badge, interp, action);
+}
+
+// GCS
+function calcGCS() {
+  const s = getRadio('gcs_e') + getRadio('gcs_v') + getRadio('gcs_m');
+  let badge, interp, action, rc;
+  if (s >= 13) { badge = 'Mild / Normal'; interp = `GCS ${s}/15: Mild impairment or normal. (E${getRadio('gcs_e')}V${getRadio('gcs_v')}M${getRadio('gcs_m')})`; action = 'Serial neurological assessments. Low threshold for CT if acute deterioration or trauma.'; rc = 'risk-low'; }
+  else if (s >= 9) { badge = 'Moderate'; interp = `GCS ${s}/15: Moderate impairment. Significant risk of airway compromise.`; action = 'Close monitoring. Consider intubation if GCS ≤8 or rapidly declining. Neurology/neurosurgery consult.'; rc = 'risk-moderate'; }
+  else { badge = 'Severe'; interp = `GCS ${s}/15: Severe impairment. Airway protection mandatory.`; action = 'Intubate for airway protection. Emergent head CT. Neurosurgery activation.'; rc = 'risk-high'; }
+  showResult('gcs', s, rc, badge, interp, action);
+}
+
+// NIHSS
+function calcNIHSS() {
+  const s = getRadio('nihss_loc') + getRadio('nihss_gaze') + getRadio('nihss_vis') +
+            getRadio('nihss_face') + getRadio('nihss_arm') + getRadio('nihss_leg') + getRadio('nihss_lang');
+  let badge, interp, action, rc;
+  if (s === 0) { badge = 'No Stroke'; interp = 'NIHSS 0: No detectable neurological deficit.'; action = 'Consider TIA workup if acute symptom onset. Vascular imaging and cardiac monitoring.'; rc = 'risk-low'; }
+  else if (s <= 4) { badge = 'Minor Stroke'; interp = `NIHSS ${s}: Minor stroke. May still qualify for IV tPA if within window.`; action = 'Thrombolysis if within 3–4.5 hour window and eligible. Stroke unit admission.'; rc = 'risk-low'; }
+  else if (s <= 15) { badge = 'Moderate Stroke'; interp = `NIHSS ${s}: Moderate stroke. Significant deficits.`; action = 'IV tPA if eligible. Mechanical thrombectomy evaluation (large vessel occlusion). Stroke unit.'; rc = 'risk-moderate'; }
+  else if (s <= 20) { badge = 'Moderate-Severe'; interp = `NIHSS ${s}: Moderate-severe stroke.`; action = 'Thrombectomy evaluation if large vessel occlusion on imaging. Intensive neuro monitoring.'; rc = 'risk-high'; }
+  else { badge = 'Severe Stroke'; interp = `NIHSS ${s}: Severe stroke. High morbidity and mortality.`; action = 'Emergent imaging. Thrombectomy if eligible. Goals of care discussion may be appropriate early.'; rc = 'risk-very-high'; }
+  showResult('nihss', s, rc, badge, interp, action);
+}
+
+// CURB-65
+function calcCURB65() {
+  const s = getChecks('c65_confusion') + getChecks('c65_urea') + getChecks('c65_rr') + getChecks('c65_bp') + getChecks('c65_age');
+  let badge, interp, action, rc;
+  if (s <= 1) { badge = 'Low Risk'; interp = `CURB-65 ${s}: 30-day mortality <3%. Low risk.`; action = 'Outpatient treatment appropriate. Oral antibiotics. Return precautions.'; rc = 'risk-low'; }
+  else if (s === 2) { badge = 'Moderate Risk'; interp = `CURB-65 ${s}: 30-day mortality ~9%.`; action = 'Consider inpatient admission or short-stay observation. IV antibiotics.'; rc = 'risk-moderate'; }
+  else { badge = 'High Risk'; interp = `CURB-65 ${s}: 30-day mortality ${s === 3 ? '~17–22%' : '>27%'}.`; action = `${s >= 4 ? 'ICU-level care likely needed.' : 'Hospital admission required.'} Broad-spectrum IV antibiotics. Consider ICU criteria.`; rc = s >= 4 ? 'risk-very-high' : 'risk-high'; }
+  showResult('curb65', s, rc, badge, interp, action);
+}
+
+// Centor
+function calcCentor() {
+  const s = getChecks('cen_tonsillar') + getChecks('cen_tender') + getChecks('cen_fever') + getChecks('cen_cough') + getRadio('cen_age');
+  let badge, interp, action, rc;
+  if (s <= 0) { badge = 'Very Low'; interp = `Centor ${s}: Very low probability of GAS pharyngitis (~1–2.5%). Viral etiology likely.`; action = 'No testing or antibiotics needed. Symptomatic treatment.'; rc = 'risk-low'; }
+  else if (s <= 1) { badge = 'Low'; interp = `Centor ${s}: Low probability (~5–10%).`; action = 'Rapid strep test optional. No empiric antibiotics.'; rc = 'risk-low'; }
+  else if (s <= 3) { badge = 'Moderate'; interp = `Centor ${s}: Moderate probability (~11–35%).`; action = 'Rapid strep antigen test. Treat if positive.'; rc = 'risk-moderate'; }
+  else { badge = 'High'; interp = `Centor ${s}: High probability of GAS (~40–60%).`; action = 'Rapid strep test or empiric antibiotics. Penicillin/amoxicillin first-line.'; rc = 'risk-high'; }
+  showResult('centor', s, rc, badge, interp, action);
+}
+
+// BMI
+function calcBMI() {
+  const wt = parseFloat(document.getElementById('bmi_wt').value);
+  const htCm = parseFloat(document.getElementById('bmi_ht').value);
+  if (isNaN(wt) || isNaN(htCm)) { alert('Please enter weight and height.'); return; }
+  const ht = htCm / 100;
+  const bmi = (wt / (ht * ht)).toFixed(1);
+  let badge, interp, action, rc;
+  if (parseFloat(bmi) < 18.5) { badge = 'Underweight'; interp = `BMI ${bmi} kg/m²: Underweight (<18.5). Nutritional assessment indicated.`; action = 'Screen for malnutrition, eating disorders. Nutritional support and monitoring.'; rc = 'risk-moderate'; }
+  else if (parseFloat(bmi) < 25) { badge = 'Normal'; interp = `BMI ${bmi} kg/m²: Normal weight (18.5–24.9).`; action = 'Continue healthy lifestyle. Routine health maintenance.'; rc = 'risk-low'; }
+  else if (parseFloat(bmi) < 30) { badge = 'Overweight'; interp = `BMI ${bmi} kg/m²: Overweight (25–29.9). Cardiovascular risk elevated.`; action = 'Lifestyle modification counseling. Screen for comorbidities (HTN, DM, dyslipidemia).'; rc = 'risk-moderate'; }
+  else if (parseFloat(bmi) < 35) { badge = 'Obese Class I'; interp = `BMI ${bmi} kg/m²: Obese Class I (30–34.9).`; action = 'Weight management program. Intensive lifestyle intervention. Screen for sleep apnea.'; rc = 'risk-moderate'; }
+  else if (parseFloat(bmi) < 40) { badge = 'Obese Class II'; interp = `BMI ${bmi} kg/m²: Obese Class II (35–39.9).`; action = 'Consider pharmacotherapy. Bariatric surgery evaluation if comorbidities present.'; rc = 'risk-high'; }
+  else { badge = 'Obese Class III'; interp = `BMI ${bmi} kg/m²: Severe obesity (≥40).`; action = 'Bariatric surgery evaluation. Multidisciplinary obesity management team.'; rc = 'risk-high'; }
+  showResult('bmi', bmi, rc, badge, interp, action);
+}
+
+// IBW
+function calcIBW() {
+  const htCm = parseFloat(document.getElementById('ibw_ht').value);
+  const abw = parseFloat(document.getElementById('ibw_abw').value);
+  const sex = document.querySelector('input[name="ibw_sex"]:checked').value;
+  if (isNaN(htCm)) { alert('Please enter height.'); return; }
+  const htIn = htCm / 2.54;
+  const base = sex === 'male' ? 50 : 45.5;
+  const ibw = (base + 2.3 * (htIn - 60)).toFixed(1);
+  let adjbwText = '';
+  if (!isNaN(abw) && parseFloat(abw) > parseFloat(ibw)) {
+    const adjbw = (parseFloat(ibw) + 0.4 * (abw - parseFloat(ibw))).toFixed(1);
+    adjbwText = ` | ABW: ${adjbw} kg`;
+  }
+  const interp = `IBW: ${ibw} kg${adjbwText}. Used for tidal volume calculation and renally-dosed medications.`;
+  const action = 'Use IBW for: ventilator tidal volumes (6–8 mL/kg IBW), aminoglycoside dosing, vancomycin AUC-based dosing guidance.';
+  showResult('ibw', `${ibw} kg`, 'risk-low', 'kg (IBW)', interp, action);
+}
+
+// PHQ-9
+function calcPHQ9() {
+  let s = 0;
+  for (let i=1;i<=9;i++) {
+    const el = document.querySelector(`input[name="phq_${i}"]:checked`);
+    if (el) s += parseInt(el.value);
+  }
+  let badge, interp, action, rc;
+  if (s <= 4) { badge = 'Minimal'; interp = `PHQ-9 ${s}: Minimal or no depression.`; action = 'No immediate treatment indicated. Follow-up at next visit.'; rc = 'risk-low'; }
+  else if (s <= 9) { badge = 'Mild'; interp = `PHQ-9 ${s}: Mild depression.`; action = 'Watchful waiting. Supportive counseling. Repeat PHQ-9 in 4–6 weeks.'; rc = 'risk-low'; }
+  else if (s <= 14) { badge = 'Moderate'; interp = `PHQ-9 ${s}: Moderate depression.`; action = 'Consider psychotherapy (CBT) and/or antidepressant therapy. Assess safety.'; rc = 'risk-moderate'; }
+  else if (s <= 19) { badge = 'Moderately Severe'; interp = `PHQ-9 ${s}: Moderately severe depression.`; action = 'Antidepressant + psychotherapy. Close follow-up within 1–2 weeks.'; rc = 'risk-high'; }
+  else { badge = 'Severe'; interp = `PHQ-9 ${s}: Severe depression.`; action = 'Immediate mental health referral. Safety assessment. Consider urgent psychiatric evaluation.'; rc = 'risk-very-high'; }
+  showResult('phq9', s, rc, badge, interp, action);
+}
+
+// Corrected Calcium
+function calcCalcium() {
+  const ca = parseFloat(document.getElementById('ca_ca').value);
+  const alb = parseFloat(document.getElementById('ca_alb').value);
+  if (isNaN(ca) || isNaN(alb)) { alert('Please enter calcium and albumin values.'); return; }
+  const corrCa = (ca + 0.8 * (4.0 - alb)).toFixed(2);
+  const v = parseFloat(corrCa);
+  let badge = 'mg/dL', interp, action, rc;
+  if (v < 8.5) { interp = `Corrected Ca ${corrCa} mg/dL: Hypocalcemia (normal: 8.5–10.5).`; action = 'Evaluate PTH, Vit D, phosphate. Mild: oral calcium. Severe or symptomatic: IV calcium gluconate.'; rc = 'risk-moderate'; }
+  else if (v <= 10.5) { interp = `Corrected Ca ${corrCa} mg/dL: Within normal range (8.5–10.5 mg/dL).`; action = 'No acute intervention needed.'; rc = 'risk-low'; }
+  else if (v < 12) { interp = `Corrected Ca ${corrCa} mg/dL: Mild hypercalcemia (10.5–11.9).`; action = 'Evaluate PTH and PTHrP. IV fluids. Identify underlying cause (hyperPTH, malignancy).'; rc = 'risk-moderate'; }
+  else { interp = `Corrected Ca ${corrCa} mg/dL: Significant hypercalcemia (≥12). Risk of nephrolithiasis, cardiac arrhythmias, altered mental status.`; action = 'Aggressive IV hydration. Bisphosphonates if malignancy-related. Calcitonin for rapid reduction.'; rc = 'risk-high'; }
+  showResult('calcium', corrCa, rc, badge, interp, action);
+}
+
+// NEWS2
+function calcNEWS2() {
+  function getNewsVal(name) {
+    const el = document.querySelector(`input[name="${name}"]:checked`);
+    if (!el) return 0;
+    return parseFloat(el.value.replace('x',''));
+  }
+  const rr   = getNewsVal('n2_rr');
+  const spo2 = getNewsVal('n2_spo2');
+  const o2   = getNewsVal('n2_o2');
+  const sbp  = getNewsVal('n2_sbp');
+  const hr   = getNewsVal('n2_hr');
+  const temp = getNewsVal('n2_temp');
+  const loc  = getNewsVal('n2_loc');
+  const s = rr + spo2 + o2 + sbp + hr + temp + loc;
+  const anyThree = [rr, spo2, sbp, hr, temp, loc].some(v => v >= 3);
+  let badge, interp, action, rc;
+  if (s <= 4 && !anyThree) {
+    badge = 'Low Risk'; rc = 'risk-low';
+    interp = `NEWS2 ${s}: Low clinical risk. Routine ward monitoring appropriate.`;
+    action = 'Minimum 12-hourly observations. Nurse-led monitoring. Reassess if clinical concern arises.';
+  } else if ((s >= 5 && s <= 6) || (s <= 4 && anyThree)) {
+    badge = 'Medium Risk'; rc = 'risk-moderate';
+    interp = `NEWS2 ${s}: Medium risk${anyThree ? ' — single parameter at maximum score (red flag)' : ''}. Urgent review required.`;
+    action = 'Urgent assessment by ward doctor within 30 minutes. Increase observation frequency. Consider HDU/step-down transfer.';
+  } else {
+    badge = 'High Risk'; rc = 'risk-high';
+    interp = `NEWS2 ${s}: High risk. Emergency response required without delay.`;
+    action = 'Activate Rapid Response / MET immediately. Continuous monitoring. Emergent ICU assessment. Do not leave patient.';
+  }
+  showResult('news2', s, rc, badge, interp, action);
+}
+
+// ── INJECT GO HOME BUTTON INTO EVERY CALC PANEL ─────────────
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.calc-panel .btn-row').forEach(row => {
+    const btn = document.createElement('button');
+    btn.className = 'go-home-btn';
+    btn.innerHTML = '⌂ Go Home';
+    btn.onclick = showHome;
+    row.appendChild(btn);
+  });
+});
+</script>
+</body>
+</html>
